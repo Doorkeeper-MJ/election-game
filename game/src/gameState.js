@@ -18,6 +18,11 @@
    data's `funds` and drawn down by the war-chest lever (moneyLever.js)
    under a profile with money: true. The engine never reads it, so its
    presence changes nothing under frozen-2016 (Gate A proves it).
+
+   v2 step 2 adds `active` (false once a campaign is suspended — the
+   object stays in the field at its index; the engine is handed the live
+   subset) and `nonViableStreak` (consecutive contests below the gate),
+   plus game.exits, the season's exit records. Again unread by model/.
    ============================================================ */
 
 const { makeDice } = require("./dice.js");
@@ -25,9 +30,10 @@ const { getProfile } = require("./profiles.js");
 const { candidates2016, calendar2016, cycle2016 } = require("../../model/data-2016.js");
 
 // Same clone runPrimary makes — same order, same starting values — plus
-// `cash` (step 1), which no engine function reads.
+// `cash` (step 1) and `active` / `nonViableStreak` (step 2), none of which
+// any engine function reads.
 function buildField(candidates) {
-    return candidates.map(c => ({ ...c, momentum: 0, delegates: 0, cash: c.funds }));
+    return candidates.map(c => ({ ...c, momentum: 0, delegates: 0, cash: c.funds, active: true, nonViableStreak: 0 }));
 }
 
 // Group the chronological calendar into one turn per DATE (so Super
@@ -77,7 +83,8 @@ function newGame(playerId, seed, profileName) {
         playerId: playerId,
         nominee: null,
         clinch: cycle2016.delegatesToClinch,   // 1237
-        history: []
+        history: [],
+        exits: []                    // step 2 — campaign suspensions this season (dropouts.js)
     };
 }
 

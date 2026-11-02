@@ -148,6 +148,10 @@ for (const [name, text] of Object.entries({ ANNOUNCER: PROMPTS.ANNOUNCER, ADVISO
     if (text.indexOf("campaign_cash") === -1 || text.indexOf("no campaign_cash fields, there is no money") === -1) {
         guardOk = false; fails.push(name + " missing the campaign_cash money rule");
     }
+    // v2 step 2: the exit endorsement is the ONLY endorsement; everything else stays forbidden.
+    if (text.indexOf("campaign_suspensions") === -1 || text.indexOf("ONLY kind of endorsement") === -1) {
+        guardOk = false; fails.push(name + " missing the campaign_suspensions rule");
+    }
     for (const f of FORBIDDEN) {
         if (text.toLowerCase().indexOf(f) === -1) { guardOk = false; fails.push(name + " does not forbid: " + f); }
     }
@@ -181,6 +185,39 @@ check(typeof ctx.levers_available_to_player.where_to_campaign === "string", "lev
 console.log("MONEY FIELDS — absent under frozen-2016, exact under v2-2016:");
 console.log(`  v2-2016 Cruz: start ${pmEnd.funds} · bought ${boughtTotal} pts · spent ${spentTotal} · remaining ${pmEnd.cash} · context tracked every turn: ${cashTrail}`);
 console.log(cashTrail ? "  PASS — the voices see cash only when it exists, and then exactly." : "  FAIL");
+console.log("");
+
+// ---- PART 4c: suspension fields (v2 step 2) — absent under frozen-2016, exact under v2-2016 ----
+check(ctx.field === undefined, "frozen-2016 context leaked a field/suspended_campaigns block");
+check(ctx.standings.every(s => s.campaign_suspended === undefined), "frozen-2016 standings leaked campaign_suspended");
+check(!snapshots.some(s => s.this_turn_result && s.this_turn_result.campaign_suspensions), "frozen-2016 context leaked campaign_suspensions");
+const gd = newGame("R16-2", SEED, "v2-2016");
+let exitsSeen = 0, suspOk = true;
+while (gd.turnIndex < gd.turns.length) {
+    const res = resolveTurn(gd, null);
+    const c3 = context.build(gd, res);
+    const live = gd.field.filter(c => c.active !== false).length;
+    if (!c3.field || c3.field.active_candidates !== live) suspOk = false;
+    if (res.exits.length) {
+        exitsSeen += res.exits.length;
+        const cs = c3.this_turn_result.campaign_suspensions || [];
+        if (cs.length !== res.exits.length) suspOk = false;
+        for (let i = 0; i < res.exits.length; i++) {
+            const x = res.exits[i], r = cs[i];
+            if (!r || r.candidate !== x.name || r.endorsed !== x.endorsed || r.delegates_kept !== x.delegatesKept) suspOk = false;
+            const sum = r ? r.polling_redistributed_to.reduce((s, f) => s + f.polling_points, 0) : -1;
+            if (Math.abs(sum - x.polling) > 0.05) suspOk = false;
+        }
+    } else if (c3.this_turn_result.campaign_suspensions) suspOk = false;
+    for (const s of c3.standings) {
+        const cand = gd.field.find(c => c.name === s.name);
+        if (s.campaign_suspended !== (cand.active === false)) suspOk = false;
+    }
+}
+check(exitsSeen > 0 && suspOk, "v2-2016 campaign_suspensions / field status in context do not track the exits exactly");
+console.log("SUSPENSION FIELDS — absent under frozen-2016, exact under v2-2016:");
+console.log(`  v2-2016 Cruz hands-off: ${exitsSeen} exits · every exit, endorsement, flow sum and standings flag tracked: ${suspOk}`);
+console.log(exitsSeen > 0 && suspOk ? "  PASS — the voices see a suspension only when one happened, and then exactly." : "  FAIL");
 console.log("");
 
 // ---- PART 5: truncation surfacing ----

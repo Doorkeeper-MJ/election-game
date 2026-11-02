@@ -33,6 +33,9 @@ function build(game, lastResult) {
     // Under frozen-2016 no cash field is emitted, and FACTS_RULE tells the voices
     // that no cash field means no money in this game.
     const moneyOn = !!(game.profile && game.profile.money);
+    // v2 step 2: likewise, campaign suspensions exist for the voices ONLY when the
+    // profile has dropouts. Under frozen-2016 no suspension field is emitted at all.
+    const dropoutsOn = !!(game.profile && game.profile.dropouts);
 
     // ---- standings (sorted, real) ----
     const sorted = game.field.slice().sort((a, b) => b.delegates - a.delegates);
@@ -43,7 +46,11 @@ function build(game, lastResult) {
             name: c.name,
             delegates: c.delegates,
             momentum: Math.round(c.momentum * 100) / 100,
-            is_player: c.id === game.playerId
+            is_player: c.id === game.playerId,
+            ...(dropoutsOn ? {
+                campaign_suspended: c.active === false,
+                ...(c.active === false && c.exit ? { suspended_on: c.exit.date } : {})
+            } : {})
         }));
 
     const leader = sorted[0];
@@ -112,7 +119,24 @@ function build(game, lastResult) {
             thisTurn.player_extra_effort_bought_this_turn = lastResult.playerMoves.bought || 0;
             thisTurn.player_campaign_cash_spent_this_turn = lastResult.playerMoves.spent || 0;
         }
+        // step 2 — who suspended BEFORE today's voting, whom they endorsed, where their voters went.
+        if (dropoutsOn && lastResult.exits && lastResult.exits.length) {
+            thisTurn.campaign_suspensions = lastResult.exits.map(x => ({
+                candidate: x.name,
+                suspended_before_todays_contests: true,
+                delegates_kept: x.delegatesKept,
+                endorsed: x.endorsed,                       // null = no endorsement
+                polling_redistributed_to: x.flows.map(f => ({ name: f.name, polling_points: f.amount }))
+            }));
+        }
     }
+
+    // step 2 — the shape of the live field (only when the profile can shrink it).
+    const suspended = game.field.filter(c => c.active === false);
+    const fieldStatus = dropoutsOn ? {
+        active_candidates: game.field.length - suspended.length,
+        suspended_campaigns: suspended.map(c => ({ name: c.name, suspended_on: c.exit ? c.exit.date : null, delegates_kept: c.delegates }))
+    } : null;
 
     return {
         game: {
@@ -142,6 +166,7 @@ function build(game, lastResult) {
             is_player: player ? leader.id === player.id : false
         },
         standings: standings,
+        ...(fieldStatus ? { field: fieldStatus } : {}),
         calendar: {
             delegates_remaining_in_all_future_contests: delegatesRemaining,
             leader_can_clinch: leaderNeeds <= delegatesRemaining,

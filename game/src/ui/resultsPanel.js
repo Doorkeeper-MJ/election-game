@@ -54,6 +54,24 @@ function render(lastResult, game) {
     let pushedAnywhere = false;
     let netPlayerDelta = 0;
 
+    // v2 step 2 — the newsroom headline: who suspended before today's voting,
+    // whom he endorsed, where his voters went. Copy DRAFT (2026-11-01), MJ's pass pending.
+    for (const x of (lastResult.exits || [])) {
+        const who = lastName(x.name);
+        wrap.appendChild(el("div", {
+            class: "newsflash",
+            text: x.endorsed
+                ? `📰 ${who.toUpperCase()} SUSPENDS CAMPAIGN — endorses ${lastName(x.endorsed)}`
+                : `📰 ${who.toUpperCase()} SUSPENDS CAMPAIGN`
+        }));
+        const flows = x.flows.slice(0, 4).map(f => `${lastName(f.name)} +${f.amount.toFixed(1)}`).join(" · ");
+        wrap.appendChild(el("div", {
+            class: "effect-exit",
+            text: `${who}'s ${x.polling.toFixed(1)} points of support move: ${flows}${x.flows.length > 4 ? " · …" : ""}` +
+                (x.delegatesKept > 0 ? ` — keeps his ${x.delegatesKept} delegates` : "")
+        }));
+    }
+
     // v2 step 1 — the war-chest receipt, only when something was bought.
     if (pm && pm.bought > 0) {
         wrap.appendChild(el("div", {
@@ -71,6 +89,15 @@ function render(lastResult, game) {
             class: "result-row",
             text: `${c.state} (${c.delegates}): ${top || "no award"}`
         }));
+
+        // v2 step 2 — a cause that was NOT the player: the leader floor held here.
+        // Copy DRAFT (2026-11-01), MJ's pass pending.
+        if (c.leaderFloor && c.leaderFloor.held && c.leaderFloor.lift > 0) {
+            wrap.appendChild(el("div", {
+                class: "effect-floor",
+                text: `⚖ Leader's floor held — ${lastName(c.leaderFloor.name)} stays viable here despite the momentum against him.`
+            }));
+        }
 
         const fx = c.effect;
         if (!fx || !fx.deltas) continue;

@@ -27,12 +27,29 @@
    bought points widen the pool the campaign lever draws from; nothing
    else changes. Under frozen-2016 the receipt is zero and cash never
    moves, so every pre-v2 gate and sweep is byte-identical.
+
+   v2 step 2 (dropouts + momentum brake), both profile-gated:
+     - dropouts.apply runs FIRST each turn (before money, before any
+       contest): candidates past the non-viability streak suspend, their
+       polling redistributes (endorsement share + weighted remainder), and
+       the exits ride on result.exits. From then on the engine is handed
+       the LIVE field (active candidates, same objects, same order) — a
+       suspended campaign keeps its delegates and freezes its momentum.
+     - momentumBrake.award wraps awardDelegates for BOTH the real contest
+       and the counterfactual (the floor is a world rule, never a player
+       move, so the gold line never credits it), and clampBand runs after
+       every processContestMomentum.
+     - dropouts.noteContest keeps the streaks from the REAL run only.
+   Under frozen-2016: liveField === the whole field, award() is a straight
+   awardDelegates call, no clamp, no exits — byte-identical to v1.
    ============================================================ */
 
-const { awardDelegates, processContestMomentum } = require("../../model/engine.js");
+const { processContestMomentum } = require("../../model/engine.js");
 const campaignLever = require("./levers/campaignLever.js");
 const emphasisLever = require("./levers/emphasisLever.js");
 const moneyLever = require("./levers/moneyLever.js");
+const dropouts = require("./cluster/dropouts.js");
+const brake = require("./cluster/momentumBrake.js");
 const RNG = require("./rng.js");
 
 /* Legibility effect (Slice 2): authoritative − counterfactual, per candidate.
@@ -72,6 +89,10 @@ function resolveTurn(game, moves) {
     const player = game.field.find(c => c.id === game.playerId);
     const dice = game.dice.contest;   // the ONE contest stream (see gameState.newGame)
 
+    // STEP 2 — campaign suspensions, decided on the record so far, BEFORE
+    // anything else this turn. [] unless game.profile.dropouts.
+    const exits = dropouts.apply(game);
+
     // STEP 1 — war chest. Zero receipt unless game.profile.money. Cash is
     // deducted here, once, before any contest; the engine never reads cash.
     const receipt = moneyLever.apply(game, player, moves);
@@ -95,6 +116,7 @@ function resolveTurn(game, moves) {
         date: turn.date,
         profile: game.profile.name,
         contests: [],
+        exits: exits,                    // step 2 — who suspended before today's voting, and where their voters went
         playerMoves: {
             effort: effortSpent,
             emphasis: emphasisChosen,
@@ -113,13 +135,17 @@ function resolveTurn(game, moves) {
     // INVARIANT (dice): the SAME game.dice.contest instance (created once in
     // newGame) is passed to every awardDelegates call here — never re-seeded per
     // turn/contest, and never touched by the event/opponent streams.
+    // The field the engine sees: every active candidate, same objects, same
+    // order. Under frozen-2016 nobody is ever inactive, so this IS the field.
+    const live = dropouts.liveField(game.field);
+
     for (const contest of turn.contests) {
         // LEGIBILITY COUNTERFACTUAL (Slice 2) — snapshot BEFORE any player
         // transient: the dice position (getState is a read; zero draws) and a
-        // shallow clone of the pre-effort field. Both are for the counterfactual
-        // run only; the real game never touches them.
+        // shallow clone of the pre-effort live field. Both are for the
+        // counterfactual run only; the real game never touches them.
         const rngState = dice.getState();
-        const preField = game.field.map(c => ({ ...c }));
+        const preField = live.map(c => ({ ...c }));
 
         // Bounded transient polling bump for the player in this state only.
         const bump = campaignLever.bumpForState(moves, contest.state);
@@ -131,8 +157,12 @@ function resolveTurn(game, moves) {
         const undoEmphasis = emphasisLever.applyEmphasis(
             player, game.cycle, moves ? moves.emphasis : null);
 
-        const awards = awardDelegates(contest.delegates, game.field, game.cycle, dice);
-        processContestMomentum(game.field, awards);
+        // The frozen engine, through the brake (a plain awardDelegates call
+        // under frozen-2016; the leader floor under momentumBrake).
+        const real = brake.award(contest.delegates, live, game.cycle, dice, game.profile);
+        const awards = real.awards;
+        processContestMomentum(live, awards);
+        brake.clampBand(live, game.profile);
 
         if (undoEmphasis) undoEmphasis();
         if (bump !== 0 && player) player.polling -= bump; // revert — engine state untouched beyond delegates/momentum
@@ -140,17 +170,23 @@ function resolveTurn(game, moves) {
         // Counterfactual: the SAME frozen engine, a SEPARATE generator restored
         // to the same dice position (identical draws), the clean pre-effort
         // clone, and NO player transients ("player did nothing this contest").
-        // Runs AFTER the transient revert so shared-by-reference sub-objects
-        // (e.g. calib) are clean. Mutates only the discarded clone.
+        // Same brake, same leader floor — the world is held constant and only
+        // the player's moves vary. Runs AFTER the transient revert so shared-
+        // by-reference sub-objects (e.g. calib) are clean. Mutates only the
+        // discarded clone.
         const cfRng = RNG.makeRng(0);
         cfRng.setState(rngState);
-        const cfAwards = awardDelegates(contest.delegates, preField, game.cycle, cfRng);
+        const cfAwards = brake.award(contest.delegates, preField, game.cycle, cfRng, game.profile).awards;
+
+        // Streaks from the REAL run only (feeds next turn's dropout check).
+        dropouts.noteContest(live, awards);
 
         result.contests.push({
             state: contest.state,
             delegates: contest.delegates,
             awards: awards,
-            effect: computeEffect(awards, cfAwards)
+            effect: computeEffect(awards, cfAwards),
+            leaderFloor: real.floor          // null, or { name, lift, tries, held } — a cause that was not the player
         });
     }
 

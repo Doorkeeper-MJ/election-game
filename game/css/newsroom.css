@@ -122,6 +122,20 @@ body {
     margin: 0 0 8px 0; font-size: 12px; color: var(--muted); letter-spacing: 0.5px;
 }
 
+/* ---- v2 step 2: campaign suspensions + the leader floor ---- */
+.newsflash {
+    margin: 0 0 2px 0; padding: 6px 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.6px;
+    color: #ffd76a; border-left: 3px solid #ffd76a; background: rgba(255, 215, 106, 0.07);
+}
+.effect-exit {
+    margin: 0 0 10px 11px; font-size: 12px; color: var(--muted);
+}
+.effect-floor {
+    margin: 2px 0 6px 14px; font-size: 12px; color: var(--muted); font-style: italic;
+}
+.cand-row.out { opacity: 0.55; }
+.cand-row.out .cand-mo { color: var(--muted); letter-spacing: 0.5px; font-size: 11px; }
+
 /* ---- Slice 2: emphasis lever ---- */
 .emphasis-label { margin-top: 14px; }
 .emphasis-row .emph-meta { color: var(--muted); font-size: 12px; margin-left: 8px; }

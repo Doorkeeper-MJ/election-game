@@ -25,6 +25,8 @@ First launch opens a **Quick Start** overlay covering what you control; re-open 
 
 Clinch 1,237 delegates or lead when the calendar runs out.
 
+**The field collapses** *(v2, step 2)*. A rival who stays below the viability line for long enough suspends his campaign before the day's voting — a richer campaign holds out longer — and the newsroom announces whom he endorsed. His voters move: a share follows the endorsement (to his nearest surviving rival on the issues — which can be you), the rest spreads across the survivors by standing, closeness and momentum. The suspended campaign keeps the delegates it won. You never drop out; the delegate leader never does either.
+
 ## The broadcast (optional AI feature)
 
 Three voices call the race. They are **off by default** — the game is fully playable without them.
@@ -37,7 +39,7 @@ Three voices call the race. They are **off by default** — the game is fully pl
 
 The advisor and the commentator see **exactly the same facts** and disagree only in vantage and emphasis. Neither one lies to you. Part of playing well is learning which one to trust on a given turn — the outsider is usually sharper, but he is outside the room, and roughly one turn in three he commits to a forward call the data allows but does not guarantee.
 
-No voice can invent anything: all three read one shared context object built from live game state and the counterfactual effect data, and `npm run gate:broadcast` machine-checks that their prompts forbid fabricating the systems this game doesn't model (money, fundraising, ads, endorsements, debates, scandals).
+No voice can invent anything: all three read one shared context object built from live game state and the counterfactual effect data, and `npm run gate:broadcast` machine-checks that their prompts forbid fabricating the systems this game doesn't model (fundraising, donors, ads, debates, scandals — and endorsements beyond the one a suspended campaign makes on its way out; money only as the war chest the JSON carries).
 
 ### API key
 
@@ -62,7 +64,9 @@ To turn the broadcast on, click **Add key** in the broadcast panel and paste an 
 
 **Your effect is measured, not estimated.** Every turn, after the real contests resolve, the game silently re-runs the same contests through the same engine with your moves removed — same seed, same dice — and diffs the two. The gold readout is that diff. Two properties are machine-gated: doing nothing measures exactly zero, and the measurement never disturbs the live game.
 
-**The voices are constrained.** All three broadcast voices read a single shared fact sheet built from live game state plus those measured effects. They cannot cite a number the game didn't produce — no path exists for one to reach them — and their prompts are machine-checked to forbid inventing the things this game doesn't model: money, fundraising, ads, endorsements, debates, scandals. The advisor is written to be the loyal inside read; the commentator is usually sharper but not an oracle — each turn he is deterministically set to a *measured* or *bold* stance, and learning when to trust him is part of the game.
+**The field collapses** *(v2)*. Campaigns that stay below the viability line suspend before a day's voting — a richer campaign holds out longer — endorse their nearest surviving rival on the issues, and their voters move: a share follows the endorsement, the rest spreads by standing, closeness and momentum, every point conserved. The delegate leader is never shut out of a state he is contesting by momentum alone; only an event can do that (v2 step 3).
+
+**The voices are constrained.** All three broadcast voices read a single shared fact sheet built from live game state plus those measured effects. They cannot cite a number the game didn't produce — no path exists for one to reach them — and their prompts are machine-checked to forbid inventing the things this game doesn't model: fundraising, donors, ads, debates, scandals; money only as the war chest the fact sheet carries; endorsements only as a suspended campaign's exit endorsement. The advisor is written to be the loyal inside read; the commentator is usually sharper but not an oracle — each turn he is deterministically set to a *measured* or *bold* stance, and learning when to trust him is part of the game.
 
 **What's deterministic:** given a seed, everything — contest results, momentum, the commentator's stance — except the AI voices' wording, which is generated fresh each time from those fixed facts.
 
@@ -79,14 +83,14 @@ The bundle is a plain IIFE and every asset path is relative, so the page runs st
 
 Append `?seed=NNNNNNNN` to the URL to lock the seed for repeatable playtests — a dev badge appears when you do.
 
-Append `?profile=frozen-2016` to pin a game to the **frozen** rules profile (every v2 cluster subsystem off — the Gate A world). The browser game otherwise runs under `v2-2016`. Profiles live in `src/profiles.js`; at v2 step 0 both play identically because no subsystem has landed yet.
+Append `?profile=frozen-2016` to pin a game to the **frozen** rules profile (every v2 cluster subsystem off — the Gate A world). The browser game otherwise runs under `v2-2016`. Profiles live in `src/profiles.js`; since step 2 the two profiles play differently (war chest, dropouts, momentum brake live under `v2-2016`).
 
 ## Gates
 
 ```bash
 npm run gate            # Gate A — digit-for-digit engine identity
 npm run gate:broadcast  # Gate C — broadcast context fidelity + prompt guardrails
-npm run gate:cluster    # Gate D — rules profiles + split dice (v2 step 0) + the war chest guards (step 1)
+npm run gate:cluster    # Gate D — rules profiles + split dice (v2 step 0) + war chest guards (step 1) + dropouts & momentum brake (step 2)
 npm run gate:all        # all five gates
 ```
 
@@ -94,7 +98,8 @@ npm run gate:all        # all five gates
 - **makeRng** — snapshot/restore fidelity for the legibility counterfactual.
 - **Legibility** — a zero-move season must show exactly zero measured effect, the counterfactual must never perturb the real game, and both levers must be visible in the readout.
 - **Broadcast** — context numbers must trace to live state, Slice 2 effect data must pass through unaltered, the commentator's `vantage` must be deterministic, and all three prompts must carry the no-fabrication rule.
-- **D — cluster** *(v2)* — a `frozen-2016` game must reproduce Gate A's numbers with the cluster code present; draws on the event/opponent dice must move zero contest results; per-turn streams must be pure functions of (seed, turn) so the counterfactual sees the identical event; dropout conservation and no-opponent-resource-cheat are asserted and print `PASS (vacuous)` until their steps exist.
-  Step 1 adds the money checks: `frozen-2016` ignores the spend entirely; the per-turn ceiling and the ballot-capacity rule hold and the cash arithmetic is exact; **a Jeb Bush spending all of his $100 still loses** (at most 5% of seasons; Trump stays the modal winner); and money never weakens the player's existing levers (effort+money win rate within 3 points of effort-only, same seeds).
+- **D — cluster** *(v2)* — a `frozen-2016` game must reproduce Gate A's numbers with the cluster code present; draws on the event/opponent dice must move zero contest results; per-turn streams must be pure functions of (seed, turn) so the counterfactual sees the identical event; no-opponent-resource-cheat is asserted and prints `PASS (vacuous)` until step 4.
+  Step 1 adds the money checks: `frozen-2016` ignores the spend entirely; the per-turn ceiling and the ballot-capacity rule hold and the cash arithmetic is exact; **a Jeb Bush spending all of his $100 still loses** (at most 5% of seasons; Trump stays the modal winner); and money never weakens the player's existing levers (effort+money win rate within 3 points of effort-only, same seeds, same profile).
+  Step 2 makes the dropout check live and adds the brake: field polling is conserved every season under both profiles; `frozen-2016` never records an exit; no exit is ever the player or the delegate leader; each exit's flows sum to its polling; every endorsee was still in the race; the live field never falls below the minimum. The momentum brake: `frozen-2016` at seed 20160201 must *still* reproduce the leader-zero bug (13 of 56 contests — proves frozen is untouched and the count has teeth), and under `v2-2016` across 60 seeds × two strategies the leader is in the awards of every contest, every floor lift holds, and momentum never leaves the band. The Slice 2 no-op invariant under `v2-2016` is what proves the floor is applied identically in the counterfactual.
 
 **The engine is frozen.** `../model/` is read, never written. Play-layer tuning lives in `src/config-play.js`; the validated engine knobs in `../model/config.js` are not touched.

@@ -14,9 +14,9 @@
       default seed the expected numbers are hard-coded (Trump 1327 /
       Cruz 978 / Carson 150 / Rubio 16) so a drift in runPrimary itself
       would also be caught.
-      + STEP-0 INERTNESS — a v2-2016 game produces the SAME numbers,
-      because no flag has a consumer yet. RETIRE THIS SUB-CHECK AT STEP 2
-      (dropouts) — from then on v2-2016 is expected to differ.
+      + STEP-2 LIVE (replaces the step-0 INERTNESS sub-check, retired
+      2026-11-01 as planned) — a v2-2016 no-move season DIFFERS from
+      frozen-2016 and records at least one campaign suspension.
 
    2  STREAM INDEPENDENCE — drawing any number of times from the event
       and opponent streams before a turn moves ZERO contest results in
@@ -30,14 +30,27 @@
       is refused. Plus the Slice 2 no-op invariant still holds under
       v2-2016 (zero-move season -> zero deltas).
 
-   4  DROPOUT CONSERVATION — total field polling is conserved across the
-      season (redistribution must sum to what left, +/-0.01). VACUOUS
-      until step 2: no candidate exits today, so the sum cannot move.
+   4  DROPOUT CONSERVATION (LIVE at step 2) — total field polling is
+      conserved across the season (+/-0.01) under both profiles; frozen
+      records zero exits; and every exit obeys the rules: never the
+      player, never the delegate leader, flows sum to the departing
+      polling, the endorsee was still in the race, the live field never
+      falls below DROPOUT_MIN_FIELD.
 
    5  NO OPPONENT RESOURCE CHEAT — every opponent move on a turn result
       spends <= EFFORT_POOL effort and <= 1 emphasis axis, the same pools
       the player has. VACUOUS until step 4: no result carries opponent
       moves today.
+
+   6  MONEY (step 1) — the war-chest guards; see the section.
+
+   7  MOMENTUM BRAKE (step 2) — frozen-2016 at seed 20160201 still
+      reproduces the recorded bug (the delegate leader zeroed in a state
+      he leads the race in — proves frozen is untouched and the count has
+      teeth); under v2-2016 the leader is in the awards of EVERY contest
+      across many seeds, no floor lift ever fails, and |momentum| never
+      exceeds MOMENTUM_CAP. The Slice 2 no-op invariant in check 3 is what
+      proves the floor is applied identically in the counterfactual.
 
    Usage:  node verify-cluster.js [seed]   (default 20160201)
    Exit 0 = PASS, 1 = FAIL.
@@ -110,14 +123,14 @@ if (SEED === DEFAULT_SEED) {
         "does not match Trump 1327 / Cruz 978 / Carson 150 / Rubio 16");
 }
 
-// STEP-0 INERTNESS — retire at step 2.
+// STEP-2 LIVE — the step-0 INERTNESS sub-check retired here 2026-11-01, as planned.
 const gV2 = playNoMoves("v2-2016");
 const v2Tbl = finalTable(gV2.field);
-const inertOk = sameTable(ref, v2Tbl) && gV2.profile.name === "v2-2016";
-check(inertOk, "v2-2016 differs from frozen-2016 at step 0 — a flag has a consumer that should not exist yet");
-console.log(`  v2-2016:      ${fmt(v2Tbl)}`);
-verdict(inertOk, "STEP-0 INERTNESS — v2-2016 == frozen-2016 (no flag has a consumer yet). RETIRE THIS SUB-CHECK AT STEP 2.",
-    "v2-2016 diverged at step 0");
+const liveOk = !sameTable(ref, v2Tbl) && gV2.profile.name === "v2-2016" && gV2.exits.length > 0;
+check(liveOk, "v2-2016 no-move season is identical to frozen-2016 or recorded no exits — step 2 is not live");
+console.log(`  v2-2016:      ${fmt(v2Tbl)}   (${gV2.exits.length} campaign suspensions)`);
+verdict(liveOk, "STEP-2 LIVE — v2-2016 differs from frozen-2016 and the field collapsed; frozen-2016 above is untouched.",
+    "v2-2016 did not diverge / no exits");
 
 // Flags declared as the spec table says.
 const fz = PROFILES.getProfile("frozen-2016"), v2 = PROFILES.getProfile("v2-2016");
@@ -152,10 +165,10 @@ while (A.turnIndex < A.turns.length) {
         if (JSON.stringify(ra.contests[i].awards) !== JSON.stringify(rb.contests[i].awards)) contestMismatch++;
     }
 }
-const indepOk = contestMismatch === 0 && sameTable(ref, finalTable(B.field));
+const indepOk = contestMismatch === 0 && sameTable(finalTable(A.field), finalTable(B.field));
 check(indepOk, "side-stream draws moved a contest result");
 console.log(`  ${sideDraws} event/opponent draws injected across ${A.turns.length} turns · ${contestsCompared} contests compared · mismatches: ${contestMismatch}`);
-verdict(indepOk, "every contest identical with and without side draws; B still equals runPrimary.",
+verdict(indepOk, "every contest identical with and without side draws; both v2-2016 seasons end on the same table.",
     "a side-stream draw changed a contest");
 
 // contest stream == mulberry32(seed), byte-for-byte
@@ -223,23 +236,55 @@ check(noopOk, "zero-move season under v2-2016 produced a nonzero counterfactual 
 verdict(noopOk, `Slice 2 no-op invariant holds under v2-2016: ${nContests} contests, 0 deltas, 0 flips.`, `deltas=${badDeltas} flips=${flips}`);
 console.log("");
 
-// ================= 4. DROPOUT CONSERVATION =================
-console.log(`4) DROPOUT CONSERVATION — field polling is conserved across the season (+/-0.01):`);
-let consOk = true, exits = 0;
-for (const prof of ["frozen-2016", "v2-2016"]) {
-    const g = newGame("R16-2", SEED, prof);
-    const before = g.field.reduce((s, c) => s + c.polling, 0);
-    const n0 = g.field.length;
-    while (g.turnIndex < g.turns.length) resolveTurn(g, null);
-    const after = g.field.reduce((s, c) => s + c.polling, 0);
-    const active = g.field.filter(c => c.active !== false).length;   // step 2 will mark exits
-    exits += n0 - active;
-    if (Math.abs(before - after) > 0.01) consOk = false;
-    console.log(`  ${prof.padEnd(12)} polling sum before ${before.toFixed(2)} · after ${after.toFixed(2)} · exits ${n0 - active}`);
+// ================= 4. DROPOUT CONSERVATION (LIVE at step 2) =================
+console.log(`4) DROPOUT CONSERVATION — field polling conserved (+/-0.01); every exit obeys the rules:`);
+const DROP_SEEDS = 60;
+let consOk = true, frozenExits = 0, v2Exits = 0, ruleBreaks = [];
+for (let i = 0; i < DROP_SEEDS; i++) {
+    for (const prof of ["frozen-2016", "v2-2016"]) {
+        const g = newGame("R16-2", 20160300 + i, prof);
+        const before = g.field.reduce((s, c) => s + c.polling, 0);
+        let minLive = g.field.length;
+        while (g.turnIndex < g.turns.length) {
+            resolveTurn(g, null);
+            minLive = Math.min(minLive, g.field.filter(c => c.active !== false).length);
+        }
+        const after = g.field.reduce((s, c) => s + c.polling, 0);
+        if (Math.abs(before - after) > 0.01) { consOk = false; ruleBreaks.push(`${prof} seed ${g.seed}: polling ${before.toFixed(3)} → ${after.toFixed(3)}`); }
+        if (prof === "frozen-2016") { frozenExits += g.exits.length; continue; }
+        v2Exits += g.exits.length;
+        if (minLive < CFG.DROPOUT_MIN_FIELD) ruleBreaks.push(`seed ${g.seed}: live field fell to ${minLive}`);
+        // delegates each candidate held at the top of each turn, from the awards trail
+        const held = {}; for (const c of g.field) held[c.name] = 0;
+        const heldAtTurn = [];
+        for (const r of g.history) {
+            heldAtTurn.push({ ...held });
+            for (const c of r.contests) for (const a of c.awards) held[a.name] += a.delegates;
+        }
+        for (const x of g.exits) {
+            if (x.id === g.playerId) ruleBreaks.push(`seed ${g.seed}: the PLAYER exited`);
+            const snap = heldAtTurn[x.turnIndex];
+            const top = Math.max(...Object.values(snap));
+            const leaders = Object.keys(snap).filter(n => snap[n] === top);
+            if (top > 0 && leaders.length === 1 && leaders[0] === x.name) ruleBreaks.push(`seed ${g.seed}: the delegate LEADER ${x.name} exited on turn ${x.turnIndex + 1}`);
+            const flowSum = x.flows.reduce((s, f) => s + f.amount, 0);
+            if (Math.abs(flowSum - x.polling) > 0.05) ruleBreaks.push(`seed ${g.seed}: ${x.name}'s flows sum ${flowSum.toFixed(2)} ≠ polling ${x.polling}`);
+            if (x.endorsed) {
+                const gone = g.exits.some(y => y.name === x.endorsed && y.turnIndex <= x.turnIndex);
+                if (gone) ruleBreaks.push(`seed ${g.seed}: ${x.name} endorsed ${x.endorsed}, who was already out`);
+            }
+            if (x.polling <= 0) ruleBreaks.push(`seed ${g.seed}: ${x.name} exited with no polling to move`);
+        }
+    }
 }
 check(consOk, "field polling not conserved");
-if (consOk && exits === 0) console.log("  PASS (vacuous) — 0 dropouts occurred; conservation held trivially. LIVE AT STEP 2.");
-else verdict(consOk, `conserved across ${exits} exits.`, "polling leaked or was created");
+check(frozenExits === 0, `frozen-2016 recorded ${frozenExits} exits`);
+check(v2Exits > 0, "v2-2016 recorded no exits across the sweep");
+check(ruleBreaks.length === 0, "a dropout rule was broken: " + ruleBreaks.slice(0, 3).join(" | "));
+console.log(`  ${DROP_SEEDS} seeds × 2 profiles · frozen exits ${frozenExits} · v2 exits ${v2Exits} (${(v2Exits / DROP_SEEDS).toFixed(2)}/season) · rule breaks ${ruleBreaks.length}`);
+verdict(consOk && frozenExits === 0 && v2Exits > 0 && ruleBreaks.length === 0,
+    "polling conserved every season; frozen never exits; no exit was the player or the leader; flows sum exactly; endorsees were in the race; field never below the minimum.",
+    ruleBreaks[0] || "conservation / exit rules failed");
 console.log("");
 
 // ================= 5. NO OPPONENT RESOURCE CHEAT =================
@@ -327,18 +372,66 @@ check(jebOk, `Jeb with maximum money won ${jebPct.toFixed(1)}% (limit ${JEB_MAX_
 verdict(jebOk, `council guard 2 — Jeb Bush (funds 100) spending everything wins ${jebPct.toFixed(1)}% of ${JEB_SEEDS} seasons; modal winner still ${jebModal}. Money buys reach, not the nomination.`,
     `Jeb won ${jebPct.toFixed(1)}%, modal ${jebModal}`);
 
-// 6d — money never weakens the player: Cruz effort+money (v2) >= Cruz effort-only (frozen), within noise.
+// 6d — money never weakens the player: Cruz effort+money >= Cruz effort-only, SAME profile
+// (v2-2016 both — since step 2 the two profiles are different worlds, so the money
+// comparison must hold the world constant and vary only the lever).
 const AG_SEEDS = 60, TOLERANCE_PTS = 3;
 let baseWins = 0, moneyWins = 0;
 for (let i = 0; i < AG_SEEDS; i++) {
-    if (moneySeason("R16-2", 20160100 + i, "frozen-2016", false).won) baseWins++;
+    if (moneySeason("R16-2", 20160100 + i, "v2-2016", false).won) baseWins++;
     if (moneySeason("R16-2", 20160100 + i, "v2-2016", true).won) moneyWins++;
 }
 const basePct = 100 * baseWins / AG_SEEDS, moneyPct = 100 * moneyWins / AG_SEEDS;
 const agencyOk = moneyPct >= basePct - TOLERANCE_PTS;
 check(agencyOk, `money weakened the player: ${moneyPct.toFixed(1)}% vs ${basePct.toFixed(1)}% baseline`);
-verdict(agencyOk, `Cruz effort-only ${basePct.toFixed(1)}% → effort+money ${moneyPct.toFixed(1)}% over ${AG_SEEDS} seeds (must not fall more than ${TOLERANCE_PTS} pts).`,
+verdict(agencyOk, `Cruz effort-only ${basePct.toFixed(1)}% → effort+money ${moneyPct.toFixed(1)}% over ${AG_SEEDS} seeds, both v2-2016 (must not fall more than ${TOLERANCE_PTS} pts).`,
     `money made the lever weaker`);
+console.log("");
+
+// ================= 7. MOMENTUM BRAKE (v2 step 2) =================
+console.log(`7) MOMENTUM BRAKE — the leader is never zeroed by momentum (MJ 2026-11-01); band ±${CFG.MOMENTUM_CAP}:`);
+// Leader-zero contests: before each contest the unique delegate leader (>0) must appear in
+// its awards. Reconstructed from the awards trail (delegates going in = start-of-turn + awards so far).
+function leaderZeros(g, moveFn) {
+    let zeros = 0, total = 0, floorFails = 0, lifts = 0, momOver = 0;
+    while (g.turnIndex < g.turns.length) {
+        const before = {}; for (const c of g.field) before[c.name] = c.delegates;
+        const r = resolveTurn(g, moveFn ? moveFn(g) : null);
+        for (const c of r.contests) {
+            let best = null, tie = false;
+            for (const n of Object.keys(before)) {
+                if (best === null || before[n] > before[best]) { best = n; tie = false; }
+                else if (before[n] === before[best]) tie = true;
+            }
+            total++;
+            if (best && before[best] > 0 && !tie && !c.awards.some(a => a.name === best)) zeros++;
+            if (c.leaderFloor) { if (c.leaderFloor.held) lifts++; else floorFails++; }
+            for (const a of c.awards) before[a.name] += a.delegates;
+        }
+        if (g.profile.momentumBrake) for (const c of g.field) if (Math.abs(c.momentum) > CFG.MOMENTUM_CAP + 1e-9) momOver++;
+    }
+    return { zeros, total, floorFails, lifts, momOver };
+}
+// 7a — frozen reproduces the recorded bug (Cruz 150/150 on 2016-03-08 at seed 20160201).
+const bug = leaderZeros(newGame("R16-2", DEFAULT_SEED, "frozen-2016"), null);
+check(bug.zeros > 0, "frozen-2016 no longer reproduces the leader-zero bug — frozen has been touched or the count is broken");
+verdict(bug.zeros > 0, `frozen-2016, seed ${DEFAULT_SEED}: leader zeroed in ${bug.zeros} of ${bug.total} contests — the recorded bug still reproduces, so frozen is untouched and this count has teeth.`,
+    "frozen did not reproduce the bug");
+// 7b — v2 never: hands-off AND an aggressive challenger (the strategy that triggers the runaway).
+const BRAKE_SEEDS = 60;
+let z = 0, tot = 0, ff = 0, lf = 0, mo = 0;
+const aggressive = g => { const t = g.turns[g.turnIndex]; return { effort: spreadEffort(t, CFG.EFFORT_POOL), emphasis: 4, spend: 0 }; };
+for (let i = 0; i < BRAKE_SEEDS; i++) {
+    for (const mv of [null, aggressive]) {
+        const r = leaderZeros(newGame("R16-2", 20160200 + i, "v2-2016"), mv);
+        z += r.zeros; tot += r.total; ff += r.floorFails; lf += r.lifts; mo += r.momOver;
+    }
+}
+const brakeOk = z === 0 && ff === 0 && mo === 0;
+check(brakeOk, `brake failed: leader-zero ${z}, floor fails ${ff}, momentum over cap ${mo}`);
+console.log(`  v2-2016, ${BRAKE_SEEDS} seeds × {hands-off, all-in Cruz}: ${tot} contests · leader zeroed ${z} · floor lifts ${lf} (failed ${ff}) · momentum over ±${CFG.MOMENTUM_CAP}: ${mo}`);
+verdict(brakeOk, "the delegate leader took delegates in every contest he was in; every floor lift held; momentum stayed inside the band. (Check 3's no-op invariant proves the floor is applied identically in the counterfactual.)",
+    "leader zeroed / floor failed / band breached");
 console.log("");
 
 if (!pass) { console.log("Failures:"); for (const f of fails) console.log("  - " + f); console.log(""); }

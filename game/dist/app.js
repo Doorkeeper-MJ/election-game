@@ -272,7 +272,7 @@
       var { getProfile } = require_profiles();
       var { candidates2016, calendar2016, cycle2016 } = require_data_2016();
       function buildField(candidates) {
-        return candidates.map((c) => ({ ...c, momentum: 0, delegates: 0, cash: c.funds }));
+        return candidates.map((c) => ({ ...c, momentum: 0, delegates: 0, cash: c.funds, active: true, nonViableStreak: 0 }));
       }
       function groupByDate(calendar) {
         const turns = [];
@@ -307,7 +307,9 @@
           nominee: null,
           clinch: cycle2016.delegatesToClinch,
           // 1237
-          history: []
+          history: [],
+          exits: []
+          // step 2 — campaign suspensions this season (dropouts.js)
         };
       }
       module.exports = { newGame: newGame2, buildField, groupByDate };
@@ -468,13 +470,59 @@
         // sweep outputs per the spec (§8), re-tuned by sweep-money.js, never by feel.
         MONEY_COST_PER_EFFORT: 2,
         // cash per extra effort point (data: Jeb 100, Trump 50, Cruz 25 ... Huckabee 4)
-        MONEY_MAX_EXTRA_PER_TURN: 4
+        MONEY_MAX_EXTRA_PER_TURN: 4,
         // council guard 1 — per-turn spend ceiling (extra points, not cash)
         // Set by sweep-money.js, 200 seeds, 2026-09-28. Grid (cost/ceiling → Cruz effort+money win%,
         // effort+emphasis+money win%, Jeb max-money win%): 4/2 → 36.5, 41.0, 0 (money inert) ·
         // 4/4 → 37.5, 43.5, 0 · 2/4 → 39.0, 46.0, 0 (chosen: same weight as the emphasis lever) ·
         // 2/6 → 44.5, 46.0, 0 · 2/2 and 1/4 → money HURT Cruz (34–37%): early wins make him leader
         // sooner and MOM_LEADER_BLEED turns on him. Baselines: effort-only 36.0, effort+emphasis 41.0.
+        // ---- THE CLUSTER, step 2 (spec §2.2 dropouts + §2.3 momentum brake; MJ's rulings 2026-11-01).
+        // Live only under a profile with dropouts / momentumBrake: true. All sweep outputs (sweep-cluster.js).
+        // Dropouts. A candidate exits at the top of a turn after this many CONSECUTIVE contests below
+        // the engine's 15% viability gate (not in the awards list). Never the delegate leader; never the
+        // player (step-2 decision — the game needs its player; MJ may rule otherwise). The funds trigger
+        // (cash <= 0) is written but dormant until step 4, when opponents start spending.
+        DROPOUT_NONVIABLE_CONTESTS: 2,
+        // Persistence stand-in (step 2 addition, flagged for MJ): MONEY BUYS TIME. A campaign's streak
+        // allowance is the base above plus one contest per DROPOUT_PERSIST_CASH_PER_CONTEST of cash on
+        // hand, capped at DROPOUT_PERSIST_MAX_EXTRA. Found in the first sweep: with a flat N every minor
+        // candidate quit on the same morning (turn 5), because the first four contests are all
+        // Trump-vs-Cruz — a nine-field artifact, not a 2016 shape. Cash is the one data-grounded thing
+        // that separates them (Jeb 100 … Huckabee 4), and it stays OUT of the voter flows per MJ's rule.
+        // Step 4's profiles add the personality component on top of this.
+        DROPOUT_PERSIST_CASH_PER_CONTEST: 8,
+        DROPOUT_PERSIST_MAX_EXTRA: 4,
+        DROPOUT_MIN_FIELD: 2,
+        // never shrink the live field below this
+        // Redistribution — MJ's three-part rule. (a) the departing candidate endorses the nearest
+        // surviving rival on the issues and this share of his polling follows the endorsement;
+        // (b) the remainder splits by polling × proximity × momentum; (c) money plays no part.
+        ENDORSE_SHARE: 0.35,
+        REDIST_PROX_SCALE: 2,
+        // proximity weight = exp(−distance / scale); distance = salience-weighted mean |Δposition|
+        REDIST_MOM_PULL: 120,
+        // momentum factor = 1 + clamp(momentum, ±MOMENTUM_CAP) / this  (→ 0.5 … 1.5 at ±60)
+        // Momentum brake. (1) the delegate leader is always viable in a contest he is in — enforced by a
+        // transient momentum lift, in LEADER_FLOOR_STEP notches, with the dice rewound each try (engine
+        // untouched; same snapshot/restore the counterfactual uses). MJ 2026-11-01: never zero from
+        // momentum alone; only an EVENT may do it (step 3 adds that override). (2) cumulative momentum is
+        // clamped to ±MOMENTUM_CAP after every contest.
+        MOMENTUM_CAP: 90,
+        LEADER_FLOOR_STEP: 5,
+        LEADER_FLOOR_MAX_TRIES: 100
+        // Set by sweep-cluster.js 2026-11-01 (100-seed grid, 200-seed acceptance). Cruz win% rows are
+        // hands-off / effort / effort+emphasis / +money, Trump hands-off in brackets; frozen baselines
+        // on the same 200 seeds: 18 / 36 / 41 / 41 [82].
+        //   M_CAP  60 → 16 / 32 / 47 / 47 [84]  — the band clipped the challenger's upside (effort-only fell 14 pts)
+        //   M_CAP  90 → 21 / 48 / 51 / 54 [79]  ← chosen: every lever at or above the v1 band, favorite still favored
+        //   M_CAP 120 → 20 / 48 / 55 / 52 [80]     no further gain; 200 → 25 / 47 / 51 / 59 [74] erodes Trump
+        //   at M_CAP 90: PROX 1 → [71] (too polarized toward the non-Trump pole) · PROX 4 → [81] (≈ PROX 2) ·
+        //   ENDORSE 0.2 → [76] · ENDORSE 0.5 → [76]; PROX 2 / ENDORSE 0.35 is the mid-grid point.
+        //   200-seed acceptance at the chosen knobs: 23.5 / 46 / 51 / 56 [76.5] · Jeb max-money 0 ·
+        //   leader zeroed 0 of 11,200 contests · 5.08 exits/season · field collapses Feb 20 → Mar 5.
+        // Persistence: with a FLAT N (4) every minor quit on turn 5 together (the cliff); DROP_N 2 + cash
+        // allowance staggers it Huckabee (t3) → Kasich/Christie/Paul (t4) → Rubio (t5) → Bush (t6).
       };
     }
   });
@@ -570,13 +618,207 @@
     }
   });
 
+  // src/cluster/dropouts.js
+  var require_dropouts = __commonJS({
+    "src/cluster/dropouts.js"(exports, module) {
+      var CFG2 = require_config_play();
+      function enabled(game2) {
+        return !!(game2 && game2.profile && game2.profile.dropouts);
+      }
+      function isActive(c) {
+        return c.active !== false;
+      }
+      function liveField(field) {
+        return field.filter(isActive);
+      }
+      function leaderOf(live) {
+        let best = null, tie = false;
+        for (const c of live) {
+          if (!best || c.delegates > best.delegates) {
+            best = c;
+            tie = false;
+          } else if (c.delegates === best.delegates) tie = true;
+        }
+        return best && best.delegates > 0 && !tie ? best : null;
+      }
+      function issueDistance(a, b, cycle) {
+        if (!a.calib || !b.calib || !cycle || !cycle.salience) return 0;
+        let num = 0, den = 0;
+        for (let i = 0; i < a.calib.issues.length; i++) {
+          const sal = cycle.salience[i];
+          num += sal * Math.abs(a.calib.issues[i] - b.calib.issues[i]);
+          den += sal;
+        }
+        return den > 0 ? num / den : 0;
+      }
+      function proximity(a, b, cycle) {
+        return Math.exp(-issueDistance(a, b, cycle) / CFG2.REDIST_PROX_SCALE);
+      }
+      function momentumFactor(c) {
+        const cap = CFG2.MOMENTUM_CAP;
+        const mo = Math.max(-cap, Math.min(cap, c.momentum || 0));
+        return 1 + mo / CFG2.REDIST_MOM_PULL;
+      }
+      function pickEndorsee(leaver, survivors, cycle) {
+        let best = null, bestD = Infinity;
+        for (const s of survivors) {
+          const d = issueDistance(leaver, s, cycle);
+          if (d < bestD) {
+            bestD = d;
+            best = s;
+          }
+        }
+        return best;
+      }
+      function redistribute(leaver, survivors, cycle) {
+        const total = leaver.polling;
+        const endorsee = survivors.length ? pickEndorsee(leaver, survivors, cycle) : null;
+        const flows = /* @__PURE__ */ new Map();
+        const add = (c, amt) => flows.set(c, (flows.get(c) || 0) + amt);
+        let remainder = total;
+        if (endorsee) {
+          const share = total * CFG2.ENDORSE_SHARE;
+          add(endorsee, share);
+          remainder -= share;
+        }
+        const weights = survivors.map((s) => Math.max(0, s.polling) * proximity(leaver, s, cycle) * momentumFactor(s));
+        let wsum = weights.reduce((a, b) => a + b, 0);
+        if (wsum <= 0) {
+          weights.fill(1);
+          wsum = weights.length;
+        }
+        for (let i = 0; i < survivors.length; i++) add(survivors[i], remainder * weights[i] / wsum);
+        let moved = 0;
+        const list = Array.from(flows.entries());
+        list.forEach(([c, amt], i) => {
+          let a = amt;
+          if (i === list.length - 1) a = total - moved;
+          c.polling += a;
+          moved += a;
+          flows.set(c, a);
+        });
+        leaver.pollingAtExit = total;
+        leaver.polling = 0;
+        return {
+          endorsed: endorsee ? endorsee.name : null,
+          endorsedId: endorsee ? endorsee.id : null,
+          flows: list.map(([c]) => ({ name: c.name, id: c.id, amount: Math.round(flows.get(c) * 100) / 100 })).sort((x, y) => y.amount - x.amount)
+        };
+      }
+      function noteContest(live, awards) {
+        const viable = new Set(awards.map((a) => a.name));
+        for (const c of live) {
+          if (viable.has(c.name)) c.nonViableStreak = 0;
+          else c.nonViableStreak = (c.nonViableStreak || 0) + 1;
+        }
+      }
+      function streakAllowance(c) {
+        const extra = Math.min(
+          CFG2.DROPOUT_PERSIST_MAX_EXTRA,
+          Math.floor(Math.max(0, c.cash || 0) / CFG2.DROPOUT_PERSIST_CASH_PER_CONTEST)
+        );
+        return CFG2.DROPOUT_NONVIABLE_CONTESTS + extra;
+      }
+      function reasonFor(c) {
+        if ((c.nonViableStreak || 0) >= streakAllowance(c)) return "viability";
+        if (c.funds > 0 && c.cash <= 0) return "funds";
+        return null;
+      }
+      function apply(game2) {
+        if (!enabled(game2)) return [];
+        const live = liveField(game2.field);
+        const leader = leaderOf(live);
+        let leaving = live.filter((c) => c.id !== game2.playerId && (!leader || c !== leader) && reasonFor(c) !== null);
+        const room = live.length - CFG2.DROPOUT_MIN_FIELD;
+        if (leaving.length > room) {
+          leaving = leaving.slice().sort((a, b) => a.polling - b.polling).slice(0, Math.max(0, room));
+        }
+        if (leaving.length === 0) return [];
+        const leavingSet = new Set(leaving);
+        const survivors = live.filter((c) => !leavingSet.has(c));
+        const turn = game2.turns[game2.turnIndex];
+        const exits = [];
+        for (const c of leaving) {
+          const reason = reasonFor(c);
+          const r = redistribute(c, survivors, game2.cycle);
+          c.active = false;
+          c.exit = { turnIndex: game2.turnIndex, date: turn ? turn.date : null, reason };
+          exits.push({
+            name: c.name,
+            id: c.id,
+            reason,
+            turnIndex: game2.turnIndex,
+            date: c.exit.date,
+            delegatesKept: c.delegates,
+            polling: Math.round(c.pollingAtExit * 100) / 100,
+            endorsed: r.endorsed,
+            endorsedId: r.endorsedId,
+            flows: r.flows
+          });
+        }
+        game2.exits = (game2.exits || []).concat(exits);
+        return exits;
+      }
+      module.exports = { enabled, apply, noteContest, liveField, isActive, leaderOf, issueDistance, proximity, redistribute, pickEndorsee, streakAllowance };
+    }
+  });
+
+  // src/cluster/momentumBrake.js
+  var require_momentumBrake = __commonJS({
+    "src/cluster/momentumBrake.js"(exports, module) {
+      var { awardDelegates } = require_engine();
+      var CFG2 = require_config_play();
+      var { leaderOf } = require_dropouts();
+      function enabled(profile) {
+        return !!(profile && profile.momentumBrake);
+      }
+      function award(totalDel, live, cycle, rng, profile) {
+        if (!enabled(profile)) return { awards: awardDelegates(totalDel, live, cycle, rng), floor: null };
+        const leader = leaderOf(live);
+        if (!leader) return { awards: awardDelegates(totalDel, live, cycle, rng), floor: null };
+        const diceState = rng.getState();
+        const delsBefore = live.map((c) => c.delegates);
+        const moBefore = leader.momentum;
+        let lift = 0, tries = 0;
+        let awards = awardDelegates(totalDel, live, cycle, rng);
+        while (!awards.some((a) => a.name === leader.name) && tries < CFG2.LEADER_FLOOR_MAX_TRIES) {
+          tries++;
+          rng.setState(diceState);
+          live.forEach((c, i) => {
+            c.delegates = delsBefore[i];
+          });
+          lift += CFG2.LEADER_FLOOR_STEP;
+          leader.momentum = moBefore + lift;
+          awards = awardDelegates(totalDel, live, cycle, rng);
+        }
+        leader.momentum = moBefore;
+        const held = awards.some((a) => a.name === leader.name);
+        return {
+          awards,
+          floor: lift > 0 || !held ? { name: leader.name, lift, tries, held } : null
+        };
+      }
+      function clampBand(live, profile) {
+        if (!enabled(profile)) return;
+        const cap = CFG2.MOMENTUM_CAP;
+        for (const c of live) {
+          if (c.momentum > cap) c.momentum = cap;
+          else if (c.momentum < -cap) c.momentum = -cap;
+        }
+      }
+      module.exports = { enabled, award, clampBand };
+    }
+  });
+
   // src/turnLoop.js
   var require_turnLoop = __commonJS({
     "src/turnLoop.js"(exports, module) {
-      var { awardDelegates, processContestMomentum } = require_engine();
+      var { processContestMomentum } = require_engine();
       var campaignLever = require_campaignLever();
       var emphasisLever = require_emphasisLever();
       var moneyLever = require_moneyLever();
+      var dropouts = require_dropouts();
+      var brake = require_momentumBrake();
       var RNG = require_rng();
       function computeEffect(realAwards, cfAwards) {
         const real = {};
@@ -607,6 +849,7 @@
         const turn = game2.turns[game2.turnIndex];
         const player = game2.field.find((c) => c.id === game2.playerId);
         const dice = game2.dice.contest;
+        const exits = dropouts.apply(game2);
         const receipt = moneyLever.apply(game2, player, moves);
         const allocated = campaignLever.totalAllocated(moves);
         if (allocated > receipt.pool) {
@@ -623,6 +866,8 @@
           date: turn.date,
           profile: game2.profile.name,
           contests: [],
+          exits,
+          // step 2 — who suspended before today's voting, and where their voters went
           playerMoves: {
             effort: effortSpent,
             emphasis: emphasisChosen,
@@ -636,9 +881,10 @@
             any: Object.keys(effortSpent).length > 0 || emphasisChosen !== null
           }
         };
+        const live = dropouts.liveField(game2.field);
         for (const contest of turn.contests) {
           const rngState = dice.getState();
-          const preField = game2.field.map((c) => ({ ...c }));
+          const preField = live.map((c) => ({ ...c }));
           const bump = campaignLever.bumpForState(moves, contest.state);
           if (bump !== 0 && player) player.polling += bump;
           const undoEmphasis = emphasisLever.applyEmphasis(
@@ -646,18 +892,23 @@
             game2.cycle,
             moves ? moves.emphasis : null
           );
-          const awards = awardDelegates(contest.delegates, game2.field, game2.cycle, dice);
-          processContestMomentum(game2.field, awards);
+          const real = brake.award(contest.delegates, live, game2.cycle, dice, game2.profile);
+          const awards = real.awards;
+          processContestMomentum(live, awards);
+          brake.clampBand(live, game2.profile);
           if (undoEmphasis) undoEmphasis();
           if (bump !== 0 && player) player.polling -= bump;
           const cfRng = RNG.makeRng(0);
           cfRng.setState(rngState);
-          const cfAwards = awardDelegates(contest.delegates, preField, game2.cycle, cfRng);
+          const cfAwards = brake.award(contest.delegates, preField, game2.cycle, cfRng, game2.profile).awards;
+          dropouts.noteContest(live, awards);
           result.contests.push({
             state: contest.state,
             delegates: contest.delegates,
             awards,
-            effect: computeEffect(awards, cfAwards)
+            effect: computeEffect(awards, cfAwards),
+            leaderFloor: real.floor
+            // null, or { name, lift, tries, held } — a cause that was not the player
           });
         }
         game2.history.push(result);
@@ -1071,10 +1322,11 @@
         const table = el("div", { class: "standings" });
         for (const c of sorted) {
           const isPlayer = c.id === game2.playerId;
-          table.appendChild(el("div", { class: "cand-row" + (isPlayer ? " player" : "") }, [
+          const out = c.active === false;
+          table.appendChild(el("div", { class: "cand-row" + (isPlayer ? " player" : "") + (out ? " out" : "") }, [
             el("span", { class: "cand-name", text: (isPlayer ? "\u25B6 " : "") + c.name }),
             el("span", { class: "cand-del", text: `${c.delegates} del` }),
-            el("span", { class: "cand-mo", text: `mo ${c.momentum.toFixed(1)}` })
+            el("span", { class: "cand-mo", text: out ? `OUT ${c.exit && c.exit.date ? c.exit.date.slice(5) : ""}`.trim() : `mo ${c.momentum.toFixed(1)}` })
           ]));
         }
         wrap.appendChild(table);
@@ -1267,6 +1519,18 @@ ${moneyOn ? "All three are" : "Both are"} optional. Skip them to play it straigh
         const movesMade = pm ? pm.any : null;
         let pushedAnywhere = false;
         let netPlayerDelta = 0;
+        for (const x of lastResult2.exits || []) {
+          const who = lastName(x.name);
+          wrap.appendChild(el("div", {
+            class: "newsflash",
+            text: x.endorsed ? `\u{1F4F0} ${who.toUpperCase()} SUSPENDS CAMPAIGN \u2014 endorses ${lastName(x.endorsed)}` : `\u{1F4F0} ${who.toUpperCase()} SUSPENDS CAMPAIGN`
+          }));
+          const flows = x.flows.slice(0, 4).map((f) => `${lastName(f.name)} +${f.amount.toFixed(1)}`).join(" \xB7 ");
+          wrap.appendChild(el("div", {
+            class: "effect-exit",
+            text: `${who}'s ${x.polling.toFixed(1)} points of support move: ${flows}${x.flows.length > 4 ? " \xB7 \u2026" : ""}` + (x.delegatesKept > 0 ? ` \u2014 keeps his ${x.delegatesKept} delegates` : "")
+          }));
+        }
         if (pm && pm.bought > 0) {
           wrap.appendChild(el("div", {
             class: "effect-money",
@@ -1279,6 +1543,12 @@ ${moneyOn ? "All three are" : "Both are"} optional. Skip them to play it straigh
             class: "result-row",
             text: `${c.state} (${c.delegates}): ${top || "no award"}`
           }));
+          if (c.leaderFloor && c.leaderFloor.held && c.leaderFloor.lift > 0) {
+            wrap.appendChild(el("div", {
+              class: "effect-floor",
+              text: `\u2696 Leader's floor held \u2014 ${lastName(c.leaderFloor.name)} stays viable here despite the momentum against him.`
+            }));
+          }
           const fx = c.effect;
           if (!fx || !fx.deltas) continue;
           const anyDelta = fx.deltas.some((d) => d.delta !== 0);
@@ -1335,7 +1605,8 @@ HARD RULE \u2014 NEVER INVENT ANYTHING.
 Every number, state name, date, candidate name, and delegate count you use must come from the JSON context you are given. If a fact is not in the JSON, you do not know it and must not mention it.
 Specifically, this game models ONLY: delegates, momentum, polling, per-state contests, the calendar, and the player's levers exactly as listed under levers_available_to_player in the JSON.
 Money: if and only if the JSON carries campaign_cash fields (campaign_cash_remaining, campaign_cash_at_start, player_extra_effort_bought_this_turn), the player has a finite war chest that buys extra effort points, and you may cite those numbers. That is the ONLY money in this game. If the JSON has no campaign_cash fields, there is no money in this game and you never mention money.
-There is NO fundraising, NO donors, NO ad spending, NO endorsements, NO debates, NO scandals, and NO national polling averages in this game. Never refer to any of them, not even in passing or as color.
+Campaign suspensions: if and only if the JSON carries campaign_suspensions (under this_turn_result) or a field.suspended_campaigns list, those candidates have ended their campaigns \u2014 before today's contests \u2014 and keep the delegates they won. A suspension's "endorsed" field names the rival that candidate endorsed on the way out; you may report that endorsement, and polling_redistributed_to says where his voters went. That is the ONLY kind of endorsement in this game. If the JSON has no campaign_suspensions and no suspended_campaigns, nobody has quit and there are no endorsements.
+There is NO fundraising, NO donors, NO ad spending, NO endorsements (other than an exit endorsement in campaign_suspensions), NO debates, NO scandals, and NO national polling averages in this game. Never refer to any of them, not even in passing or as color.
 Do not invent quotes, staffers, events, or historical claims about the real 2016 race. You are inside THIS simulation, and its JSON is the whole world.
 If you are unsure whether something is in the JSON, leave it out. Fewer, true specifics beat rich, false ones.`;
       var FORMAT_RULE = `
@@ -1351,7 +1622,8 @@ Use last names only. Numbers out loud, the way a broadcaster says them.
 
 WHAT YOU HAVE
 The JSON gives you this turn's contests, the delegate awards, the running standings, and \u2014 when the player made moves \u2014 the measured effect of those moves: the real result versus the counterfactual result if they had done nothing. A "flip" means the player's moves actually changed who won that state.
-When there is a flip, that is your lead. It is the most exciting true thing on the board.
+When the JSON carries campaign_suspensions, open with that news in one clause \u2014 the name, and the endorsement if there is one \u2014 then call the results. A campaign ending is the headline of the day it ends.
+When there is a flip, that is your lead on the results. It is the most exciting true thing on the board.
 When the player's moves earned delegates without flipping anything, say so plainly and give the number.
 When the player did nothing this turn, call the result straight \u2014 no invented drama about a push that never happened.
 
@@ -1420,13 +1692,18 @@ ${FORMAT_RULE}`;
         const player = game2.field.find((c) => c.id === game2.playerId) || null;
         const playerName = player ? player.name : null;
         const moneyOn = !!(game2.profile && game2.profile.money);
+        const dropoutsOn = !!(game2.profile && game2.profile.dropouts);
         const sorted = game2.field.slice().sort((a, b) => b.delegates - a.delegates);
         const standings = sorted.filter((c) => c.delegates > 0 || c.id === game2.playerId || sorted.indexOf(c) < 4).map((c, i) => ({
           rank: sorted.indexOf(c) + 1,
           name: c.name,
           delegates: c.delegates,
           momentum: Math.round(c.momentum * 100) / 100,
-          is_player: c.id === game2.playerId
+          is_player: c.id === game2.playerId,
+          ...dropoutsOn ? {
+            campaign_suspended: c.active === false,
+            ...c.active === false && c.exit ? { suspended_on: c.exit.date } : {}
+          } : {}
         }));
         const leader = sorted[0];
         const playerRank = player ? sorted.indexOf(player) + 1 : null;
@@ -1486,7 +1763,22 @@ ${FORMAT_RULE}`;
             thisTurn.player_extra_effort_bought_this_turn = lastResult2.playerMoves.bought || 0;
             thisTurn.player_campaign_cash_spent_this_turn = lastResult2.playerMoves.spent || 0;
           }
+          if (dropoutsOn && lastResult2.exits && lastResult2.exits.length) {
+            thisTurn.campaign_suspensions = lastResult2.exits.map((x) => ({
+              candidate: x.name,
+              suspended_before_todays_contests: true,
+              delegates_kept: x.delegatesKept,
+              endorsed: x.endorsed,
+              // null = no endorsement
+              polling_redistributed_to: x.flows.map((f) => ({ name: f.name, polling_points: f.amount }))
+            }));
+          }
         }
+        const suspended = game2.field.filter((c) => c.active === false);
+        const fieldStatus = dropoutsOn ? {
+          active_candidates: game2.field.length - suspended.length,
+          suspended_campaigns: suspended.map((c) => ({ name: c.name, suspended_on: c.exit ? c.exit.date : null, delegates_kept: c.delegates }))
+        } : null;
         return {
           game: {
             cycle: "2016 Republican presidential primary (simulation)",
@@ -1515,6 +1807,7 @@ ${FORMAT_RULE}`;
             is_player: player ? leader.id === player.id : false
           },
           standings,
+          ...fieldStatus ? { field: fieldStatus } : {},
           calendar: {
             delegates_remaining_in_all_future_contests: delegatesRemaining,
             leader_can_clinch: leaderNeeds <= delegatesRemaining,

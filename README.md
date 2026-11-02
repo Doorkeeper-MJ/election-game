@@ -12,7 +12,7 @@ A turn-based simulation of the 2016 Republican presidential primary, wrapped aro
 
 No install, no build, no server. It runs in your browser.
 
-Each turn: one calendar date, three effort points to allocate, one optional issue axis, and (v2) a finite war chest that can buy a few more points where the ballot has room. Clinch 1,237 delegates or lead when the calendar runs out.
+Each turn: one calendar date, three effort points to allocate, one optional issue axis, and (v2) a finite war chest that can buy a few more points where the ballot has room. Clinch 1,237 delegates or lead when the calendar runs out. *(v2 also lets the field collapse the way 2016's did: campaigns that stay below viability suspend, endorse a rival, and their voters move — where to is the race's real question.)*
 
 ### The broadcast is optional
 
@@ -96,7 +96,7 @@ Five suites, all re-runnable, all exiting non-zero on drift. `npm run gate:all`.
 | **makeRng** | snapshot/restore fidelity |
 | **Legibility** | zero move ⇒ zero effect; the counterfactual never perturbs live state |
 | **Broadcast** | context fidelity (delegates, standings, clinch, calendar sums, season totals each recomputed independently); effect passthrough; vantage determinism; prompt guardrails; truncation surfacing |
-| **D — cluster** *(v2, added 2026-09-22)* | `frozen-2016` reproduces Gate A digit-for-digit with the cluster code present; event/opponent dice never move a contest; per-turn streams replay identically (the counterfactual sees the same event); dropout conservation and no-opponent-resource-cheat — the last two vacuous until their steps land |
+| **D — cluster** *(v2, added 2026-09-22)* | `frozen-2016` reproduces Gate A digit-for-digit with the cluster code present; event/opponent dice never move a contest; per-turn streams replay identically (the counterfactual sees the same event); the war-chest guards (step 1); dropout conservation and exit rules, and the momentum brake — the leader never zeroed, the band held — (step 2); no-opponent-resource-cheat (vacuous until step 4) |
 
 Balance decisions are made by sweep, not by single playthrough — an early single-seed test read as "the lever is too weak" and a 200-seed sweep showed the opposite. Current four-way: hands-off 18% · emphasis only 25.5% · effort only 36% · both 41%, with the historical favorite still favored. The lever was left unchanged as a result.
 
@@ -124,11 +124,11 @@ A blank page means the bundle is missing or stale — rebuild. Full developer de
 
 ## Known limitations
 
-Real ones, reproduced and characterized rather than suspected. All are banked rather than fixed because each would invalidate the Gate A baselines and the 200-seed sweeps — the v1 rule is that shipping comes before improving.
+Real ones, reproduced and characterized rather than suspected. Each was banked rather than fixed in v1 because it would have invalidated the Gate A baselines and the 200-seed sweeps; v2 fixes them one at a time under the `v2-2016` rules profile, leaving `frozen-2016` (the Gate A world) byte-identical.
 
-**Momentum runaway.** At the current momentum constants, the delegate leader's raw score can go *negative* and be floored to a minimum, rendering him non-viable in a contest he leads by roughly 200 delegates. Reproduced at seed `20160201`, 2016-03-08: the challenger took 150 of 150 delegates across four states. A partial brake exists and was observed working in play — once the challenger passes the leader, the leader-bleed term starts working against *him* instead — but the un-braked half is real and unfixed.
+**Momentum runaway — ✅ braked in v2 (step 2, 2026-11-01), still present under `frozen-2016` by design.** At the engine's momentum constants the delegate leader's raw score can go *negative* and be floored to a minimum, rendering him non-viable in a contest he leads by roughly 200 delegates — reproduced at seed `20160201`, 2016-03-08: the challenger took 150 of 150 delegates across four states. Under `v2-2016` the leader is always viable in a contest he is in (a transient momentum floor applied with the dice rewound, engine untouched) and cumulative momentum is banded; Gate D asserts zero leader-zero contests across the sweep *and* that the frozen profile still reproduces the bug.
 
-**No dropout logic.** All nine candidates remain in the field the entire season, diluting the viability denominator in every contest. Historically the field collapsed; here it doesn't.
+**No dropout logic — ✅ built in v2 (step 2).** Under `frozen-2016` all nine candidates stay in the field all season, diluting the viability denominator. Under `v2-2016` campaigns that stay below viability suspend (a richer campaign lasts longer — money buys time, never voters), endorse their nearest surviving rival on the issues, and their polling moves: an endorsement share to the endorsee, the remainder by polling × proximity × momentum, conserved to the point. The field collapses Feb 20 → Mar 5 in the sweep, which is roughly 2016's shape.
 
 **AI opponents don't respond to the player.** Opponent behavior is not adaptive. Making it adaptive breaks determinism, which breaks Gate A *and* the legibility counterfactual — so it is sequel territory, not a patch.
 
