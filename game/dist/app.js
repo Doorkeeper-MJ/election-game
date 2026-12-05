@@ -1386,16 +1386,16 @@
       });
       var ESTABLISHMENT_AXIS = AX.ESTABLISHMENT;
       var SHOCKS = Object.freeze([
-        { date: "2016-02-13", what: "Justice Scalia dies", job32: "partly", before: "2016-02-20", counted: true, evidence: "unsupported" },
-        { date: "2016-02-26", what: "Christie endorses Trump", job32: "confirmed", before: "2016-03-01", counted: true, evidence: "unsupported" },
-        { date: "2016-03-03", what: "Romney's speech against Trump", job32: "partly", before: "2016-03-05", counted: true, evidence: "unsupported" },
-        { date: "2016-03-11", what: "The Chicago rally is called off", job32: "partly", before: "2016-03-12", counted: true, evidence: "unsupported" },
-        { date: "2016-03-29", what: "The Wisconsin run (Lewandowski charged, Walker endorses Cruz, the abortion remark)", job32: "confirmed", before: "2016-04-05", counted: true, evidence: "unsupported" },
-        { date: "2016-04-09", what: "Colorado's delegates go to Cruz", job32: "confirmed", before: "2016-04-19", counted: true, evidence: "unsupported" },
-        { date: "2016-04-24", what: "The Cruz\u2013Kasich pact", job32: "confirmed", before: "2016-04-26", counted: true, evidence: "unsupported" },
+        { date: "2016-02-13", what: "Justice Scalia dies", job32: "partly", before: "2016-02-20", counted: true, evidence: "possible", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" },
+        { date: "2016-02-26", what: "Christie endorses Trump", job32: "confirmed", before: "2016-03-01", counted: true, evidence: "probable", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" },
+        { date: "2016-03-03", what: "Romney's speech against Trump", job32: "partly", before: "2016-03-05", counted: true, evidence: "possible", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" },
+        { date: "2016-03-11", what: "The Chicago rally is called off", job32: "partly", before: "2016-03-12", counted: true, evidence: "possible", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" },
+        { date: "2016-03-29", what: "The Wisconsin run (Lewandowski charged, Walker endorses Cruz, the abortion remark)", job32: "confirmed", before: "2016-04-05", counted: true, evidence: "probable", source: "Duet Job 32, 2026-12-04; Marquette Law School Poll, Mar 30 2016, law.marquette.edu/poll/2016/03/30 (CC verbatim)", checked: "MJ ruling 2026-12-05" },
+        { date: "2016-04-09", what: "Colorado's delegates go to Cruz", job32: "confirmed", before: "2016-04-19", counted: true, evidence: "probable", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" },
+        { date: "2016-04-24", what: "The Cruz\u2013Kasich pact", job32: "confirmed", before: "2016-04-26", counted: true, evidence: "probable", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" },
         // same-day shocks — happened on a contest date; NOT counted (MJ's "Fit to 7")
-        { date: "2016-02-01", what: "The Carson-is-quitting rumor (Iowa night)", job32: "partly", before: "2016-02-01", counted: false, evidence: "unsupported" },
-        { date: "2016-03-22", what: "The Brussels attacks", job32: "partly", before: "2016-03-22", counted: false, evidence: "unsupported" }
+        { date: "2016-02-01", what: "The Carson-is-quitting rumor (Iowa night)", job32: "partly", before: "2016-02-01", counted: false, evidence: "possible", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" },
+        { date: "2016-03-22", what: "The Brussels attacks", job32: "partly", before: "2016-03-22", counted: false, evidence: "possible", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" }
       ]);
       var SHOCK_TARGET = Object.freeze({ shocks: 7, dates: 22 });
       function has(need) {
