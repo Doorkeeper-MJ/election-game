@@ -119,7 +119,7 @@ const TARGET = {
     3:  { primary: +0.5 },               4:  { primary: -0.5 },
     5:  { primary: +0.5, floor: true },  6:  { primary: -4 },
     7:  { primary: +0.5, floor: true },  8:  { primary: -1 },
-    9:  { primary: -2 },                 10: { primary: -1.5, secondary: 0 },   // MJ ruling 3: a small loss, no rally
+    9:  { primary: -2 },                 10: { primary: -1.5, secondary: 0 },   // MJ ruling 3: a small loss, no rally; stays a BLACK SWAN (MJ, 2026-12-05)
     11: { primary: +6 },                 12: { primary: -3,   secondary: +0.5 },
     13: { primary: +0.5 },               14: { primary: +1 },
     15: { primary: +1.5 },               16: { primary: +4,   secondary: -2 },   // with a sitting president
