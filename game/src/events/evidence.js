@@ -51,6 +51,53 @@ const BY_YEAR = {
     2016: {}
 };
 
+// ---- FILLED from Duet Job 35, 2026-12-05, on MJ's ruling ("Yes, all three"). ----
+// Cap (MJ ruling 1): a tag is only as strong as its source was checked. Most of Job 35
+// came through a summarizer, so nothing is "clear": Duet's two "clear" calls (16/18 for
+// an incumbent's rally; 21 in aggregate) are held at "probable". `effect.polling` is the
+// evidence's range for the card's target, in points; the card numbers move toward these
+// in the sizes build (MJ ruling 2), not here. Full working: vault note
+// "2026-12-05 Job 35 Findings — What the Evidence Says About the 30 Cards".
+const J35 = "Duet Job 35, 2026-12-05 (via summarizer unless noted)";
+const J35V = "Duet Job 35, 2026-12-05; source opened word for word by CC, 2026-12-05";
+const K = (strength, source, polling, note, checked) =>
+    ({ strength, source, effect: polling ? { polling, note } : null, note, checked: strength === "unsupported" ? null : (checked || J35) });
+Object.assign(BY_KIND, {
+    1:  K("unsupported", null, null, "No study of a jobs report in primaries; a good economy matters only by discouraging a challenge to a sitting president (Steger, LSE)."),
+    2:  K("probable", "Pew, 'New Hampshire and the Nation', Jan 22 1992; Christian Science Monitor, Feb 20 1992", [-3, 0], "Hurts a sitting president whose party is divided (Bush vs Buchanan 1992). In an open race, about zero."),
+    3:  K("possible", "CBS News, 'What happened in Ind. and N.C.', 2008", [0, 1], "Clinton's 2008 gas-tax holiday 'likely did not move votes'. Matters less than believed."),
+    4:  K("possible", "ABC News (Langer), trust and electability elevate Biden, March 2020", [-1, 1], "One case: the March 2020 crash, as Democrats moved to the 'steady' candidate."),
+    5:  K("unsupported", null, null, "No primary case found."),
+    6:  K("probable", "Gallup, 'Cain Ties Romney Atop GOP Field', Nov 2011; NPR, 'Iowa's GOP voters abandoning Herman Cain', Dec 2 2011", [-15, -3], "Hits thin-support candidates hardest: Cain fell from 23% to 8% in Iowa and quit within a month."),
+    7:  K("possible", "Rottinghaus, 'Monkey Business', PS 2014 (Journalist's Resource summary)", [0, 0], "Scandal bites money first; no finance story alone moved polls (Cruz's Goldman loan, Jan 2016: he won Iowa)."),
+    8:  K("possible", "Gallup, 'Obama Support Among Bitter Voters Unchanged', 2008", [-2, 0], "Small and fast to fade (Clinton/Flowers 1992, Obama 'bitter' 2008). No Republican case."),
+    9:  K("probable", "Gallup Daily tracking, Mar 16-18 and Mar 25-27, 2008", [-4, 0], "Down, then back within about ten days if the candidate answers it (Obama and Wright, 2008)."),
+    10: K("possible", "Yale ISPS, 'Trump's Indictments Actually Decrease Support Among Republicans', Sept 12 2023 (working paper); Romano, Yahoo News, Aug 8 2023 (538 averages)", [-2, 9], "The 'base rallies' story is mostly myth: one rise (+8.8 after the first indictment), then flat (-1.7 after the second); the indictment itself cost 1.6 points among Republicans. It does raise money.", J35V),
+    11: K("probable", "Morning Consult, Harris surges after first debates (2019) and loses steam after Detroit; Fortune and TIME on Fiorina, 2015", [6, 12], "Up 6 to 12 points nationally, fading within one to two months unless a win follows."),
+    12: K("probable", "Gallup, Perry's 'oops' moment, 2011; Morning Consult, Bloomberg after the Las Vegas debate, 2020", [-5, -3], "Down 3 to 5 points, usually speeding a slide already under way."),
+    13: K("probable", "Gallup on the 2008 Democratic race (Clinton, Obama 'bitter')", [0, 1], "Probable that the effect is SMALL: clips confirm a trend rather than start one. Unsupported for a large effect."),
+    14: K("probable", "Garthwaite & Moore, Oprah endorsement estimate (upper bound); Rothenberg on the Kennedy endorsement, 2008", [0, 2], "Small for any single endorsement, however covered."),
+    15: K("probable", "Bednar 2018: 'a visit by a candidate increases the vote share … by about 2.4 percentage points'", [1, 3], "Local, a few points, in the state visited."),
+    16: K("probable", "Gallup, 'Iowa, New Hampshire Results Often Shift National Preferences' (Carter-Kennedy, verbatim); YouGov/CBS Iowa after the Paris attacks, Nov 2015", [-8, 9], "Rallies voters to a sitting president (Carter 1979; fades in 3-4 months). With no incumbent, it reshuffles the field: after Paris 2015, Carson -8, Cruz +9 in Iowa. Duet's 'clear' held at probable: the 46-point swing is Duet's arithmetic."),
+    17: K("possible", "Gallup retrospective on Carter (Camp David)", [0, 2], "Small and short, for a sitting president; gone within about nine months."),
+    18: K("probable", "As kind 16 (Gallup verbatim; YouGov/CBS 2015)", [-8, 9], "As kind 16: the hostage seizure (Nov 1979) is the strongest case."),
+    19: K("unsupported", null, null, "No event study; trade sorts voters as an issue (NPR, Michigan 2016) but no trade-war event moved primary polls."),
+    20: K("possible", "Quinnipiac, Dec 2023 (Ukraine and Israel aid debates)", [0, 0], "None measured."),
+    21: K("probable", "Cohen, Karol, Noel & Zaller, 'Polls or Pols?' (Brookings): 'endorsements influence polls about three times more than polls influence endorsements'", [0, 3], "Large added together, small singly (Kennedy for Obama 2008, 'wasn't important'). Duet's 'clear in aggregate' held at probable."),
+    22: K("probable", "Brookings, 'Polls or Pols?': with polls and endorsements known, 'the effect of money falls to near zero'", [0, 1], "Prolongs a campaign more than it moves polls (Adelson for Gingrich 2012, Bloomberg 2020, Jeb's super PAC 2016)."),
+    23: K("possible", "Garthwaite & Moore (Oprah, upper bound); Pew poll at the time (15% more, 15% less likely)", [0, 1], "Small; probable only for a mega-celebrity with a matching audience."),
+    24: K("probable", "Las Vegas Sun, 2008 ('the Culinary didn't deliver'); CBS, 'Losing With A Union Label'", [0, 2], "Small or mixed; organisation helps in caucuses more than in polls. Democratic only."),
+    25: K("probable", "Morning Consult, March 2020 (Biden 36%, up 10); Princeton Election Consortium, Rubio in South Carolina 2016", [5, 10], "Up 5 to 10 within days; holds when it consolidates a lane, fades when the front-runner is already ahead."),
+    26: K("probable", "PBS on Sanders's fourth-quarter fundraising after his heart attack, 2019", [-1, 1], "None to small (Sanders 2019: polls flat, money up)."),
+    27: K("probable", "Niskanen Center review of age studies", [-2, 0], "A small penalty, about 2 points in one study; worry is widespread but rarely moves primary choices."),
+    28: K("unsupported", null, null, "No measured poll effect found (McCain 1999, Trump 2015)."),
+    29: K("unsupported", null, null, "No measured poll effect found (Sanders 2019, Tsongas 1992)."),
+    30: K("unsupported", null, null, "No case in scope: Tsongas left in 1992 over money, not illness.")
+});
+
+// Year-specific (2016 has no sitting president in the Republican race).
+BY_YEAR[2016][2] = K("possible", "As kind 2 (Pew 1992; NBC News, Michigan 2008 exit poll)", [0, 0], "Open race: economy-first voters did not sort clearly by candidate (Michigan 2008).");
+
 function lookup(year, cardId) {
     const y = BY_YEAR[year] && BY_YEAR[year][cardId];
     const rec = y || BY_KIND[cardId] || blank();
