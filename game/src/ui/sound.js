@@ -118,14 +118,19 @@ var cues = {
         tone(311, null, "triangle", t + 0.32, 1.1, 0.10, 0.02);
     },
 
-    // Tier 4 — KLAXON (v2 step 3): low alarm swell + pulse, ~2.5s — stomach-drop.
+    // Tier 4 — KLAXON (v2 step 3): impact + two-tone alarm, ~2.3s — stomach-drop.
     // BLACK SWAN cards ONLY. No other trigger may ever use this sound (SOUND_SPEC).
+    // Chosen by MJ by ear, 2026-12-05 ("Klaxon B"); the first version was "rather
+    // low key and unremarkable".
     klaxon: function (t) {
-        tone(70, 110, "sawtooth", t, 2.4, 0.16, 0.5);
-        for (var k = 0; k < 4; k++) {
-            tone(233, 196, "square", t + 0.25 + k * 0.52, 0.34, 0.11, 0.03);
+        tone(150, 35, "sine", t, 0.9, 0.5, 0.005);          // the boom
+        noiseSwell(t, 0.25, 0.25);                          // the crack on the hit
+        for (var k = 0; k < 6; k++) {
+            var f = (k % 2) ? 587 : 440;                    // hi-lo, like an emergency alert
+            tone(f, null, "square", t + 0.2 + k * 0.33, 0.30, 0.17, 0.01);
+            tone(f / 2, null, "sawtooth", t + 0.2 + k * 0.33, 0.30, 0.12, 0.01);
         }
-        noiseSwell(t, 1.2, 0.07);
+        tone(55, 45, "sawtooth", t + 0.2, 2.2, 0.14, 0.3);   // the floor dropping out underneath
     },
 
     // Tier 5a — placeholder fanfare (Doorkeeper Original Music replaces post-ship)

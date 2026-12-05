@@ -1,0 +1,144 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Election Game — listen to the sounds</title>
+<style>body{font-family:Segoe UI,Arial;max-width:640px;margin:40px auto;color:#222}h1{font-size:22px}.row{display:flex;gap:16px;align-items:center;margin:14px 0;padding:12px;border:1px solid #ddd;border-radius:8px}.row:nth-of-type(-n+2){background:#fff8e6;border-color:#e0b400}button{font-size:16px;padding:10px 16px;cursor:pointer}span{color:#555;font-size:14px}p.note{color:#666;font-size:13px}</style></head><body>
+<h1>Election Game: listen to the two new sounds</h1>
+<p>Press Play on each. Play them as often as you like. The first two are new; the rest are already in the game, for comparison.</p>
+<div class="row"><button onclick="hear('klaxon')">▶ Play</button><div><b>NEW · Tier 4 — the klaxon (Klaxon B, chosen by MJ 2026-12-05)</b><br><span>Plays only when a black-swan card breaks: the rarest, biggest news. Meant to feel like a stomach-drop.</span></div></div>
+<div class="row"><button onclick="hear('sting')">▶ Play</button><div><b>NEW · Tier 3 — the sting</b><br><span>Plays on a major news card, or when a scandal's truth comes out. Meant to say "look up now."</span></div></div>
+<div class="row"><button onclick="hear('chime')">▶ Play</button><div><b>For comparison · Tier 2 — the chime</b><br><span>Already in the game: a state is called.</span></div></div>
+<div class="row"><button onclick="hear('tick')">▶ Play</button><div><b>For comparison · Tier 1 — the tick</b><br><span>Already in the game: a small update.</span></div></div>
+<div class="row"><button onclick="hear('drumroll')">▶ Play</button><div><b>For comparison · the drumroll</b><br><span>Already in the game: the polls close.</span></div></div>
+<div class="row"><button onclick="hear('fanfare')">▶ Play</button><div><b>For comparison · Tier 5 — the fanfare</b><br><span>Already in the game: you win (placeholder for your Doorkeeper sting).</span></div></div>
+<p class="note">The sounds are made by the game's own code (copied unchanged from <code>game/src/ui/sound.js</code>), at the game's normal 60% volume. Nothing is downloaded. What to judge: does each feel right for what it announces, and is the klaxon clearly bigger than the sting?</p>
+<script>
+var MASTER_VOL = 0.6;          // spec: default ON at ~60%
+var DRUMROLL_S = 1.8;          // "2–3s tension riser" — short end, respects pace
+var MUTE_KEY = "egv1.muted";   // spec: persist mute for the session
+
+var ctx = null;
+var master = null;
+var disabled = false;          // graceful no-audio fallback
+var muted = readMuted();
+var endPlayedFor = null;       // one Tier 5 per game instance
+
+function readMuted() {
+    try { return sessionStorage.getItem(MUTE_KEY) === "1"; } catch (e) { return false; }
+}
+function storeMuted(m) {
+    try { sessionStorage.setItem(MUTE_KEY, m ? "1" : "0"); } catch (e) { /* fine */ }
+}
+
+/* AudioContext is created lazily INSIDE user-gesture call stacks
+   (every play originates from a click), which satisfies autoplay
+   policy without a separate unlock dance. */
+function ensureCtx() {
+    if (disabled) return null;
+    if (!ctx) {
+        try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            ctx = new AC();
+            master = ctx.createGain();
+            master.gain.value = muted ? 0 : MASTER_VOL;
+            master.connect(ctx.destination);
+        } catch (e) { disabled = true; return null; }
+    }
+    if (ctx.state === "suspended") { try { ctx.resume(); } catch (e) { /* fine */ } }
+    return ctx;
+}
+
+// ---- synth primitives ----
+function tone(freq, endFreq, type, t0, dur, peak, attack) {
+    var o = ctx.createOscillator();
+    var g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    if (endFreq && endFreq !== freq) o.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + (attack || 0.01));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(master);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+}
+
+function noiseSwell(t0, dur, peak) {
+    var len = Math.ceil(ctx.sampleRate * dur);
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var f = ctx.createBiquadFilter();
+    f.type = "bandpass"; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(300, t0);
+    f.frequency.exponentialRampToValueAtTime(1400, t0 + dur);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + dur * 0.85);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t0); src.stop(t0 + dur + 0.05);
+}
+
+// ---- the cue registry (replace an entry to swap a cue, e.g. Doorkeeper 5a) ----
+var cues = {
+    // Tier 1 — soft blip, <0.5s, subliminal
+    tick: function (t) { tone(1250, 900, "square", t, 0.05, 0.10); },
+
+    // Tier 2 — single clean note, ~1s
+    chime: function (t) {
+        tone(988, null, "sine", t, 0.9, 0.22);
+        tone(1976, null, "sine", t, 0.45, 0.06); // soft octave shimmer
+    },
+
+    // Poll-Close Drumroll — riser + closing thump
+    drumroll: function (t) {
+        noiseSwell(t, DRUMROLL_S - 0.15, 0.20);
+        tone(100, 240, "sine", t, DRUMROLL_S - 0.2, 0.10, 0.3);
+        tone(170, 55, "sine", t + DRUMROLL_S - 0.15, 0.16, 0.35); // the "projection lands" thump
+    },
+
+    // Tier 3 — STING (v2 step 3): 3-note dramatic hit, ~1.5s — "look up NOW".
+    // Fires on a MAJOR news card, or when a scandal's truth comes out.
+    sting: function (t) {
+        tone(392, null, "sawtooth", t, 0.22, 0.14);
+        tone(466, null, "sawtooth", t + 0.16, 0.22, 0.14);
+        tone(622, null, "sawtooth", t + 0.32, 1.1, 0.16, 0.02);
+        tone(311, null, "triangle", t + 0.32, 1.1, 0.10, 0.02);
+    },
+
+    // Tier 4 — KLAXON (v2 step 3): impact + two-tone alarm, ~2.3s — stomach-drop.
+    // BLACK SWAN cards ONLY. No other trigger may ever use this sound (SOUND_SPEC).
+    // Chosen by MJ by ear, 2026-12-05 ("Klaxon B"); the first version was "rather
+    // low key and unremarkable".
+    klaxon: function (t) {
+        tone(150, 35, "sine", t, 0.9, 0.5, 0.005);          // the boom
+        noiseSwell(t, 0.25, 0.25);                          // the crack on the hit
+        for (var k = 0; k < 6; k++) {
+            var f = (k % 2) ? 587 : 440;                    // hi-lo, like an emergency alert
+            tone(f, null, "square", t + 0.2 + k * 0.33, 0.30, 0.17, 0.01);
+            tone(f / 2, null, "sawtooth", t + 0.2 + k * 0.33, 0.30, 0.12, 0.01);
+        }
+        tone(55, 45, "sawtooth", t + 0.2, 2.2, 0.14, 0.3);   // the floor dropping out underneath
+    },
+
+    // Tier 5a — placeholder fanfare (Doorkeeper Original Music replaces post-ship)
+    fanfare: function (t) {
+        var notes = [262, 330, 392, 523]; // C E G C — arpeggio then held chord
+        for (var i = 0; i < notes.length; i++) {
+            tone(notes[i], null, "sawtooth", t + i * 0.13, 0.5, 0.10);
+        }
+        for (var j = 0; j < notes.length; j++) {
+            tone(notes[j], null, "sawtooth", t + 0.6, 2.2, 0.09, 0.08);
+            tone(notes[j] * 1.005, null, "sawtooth", t + 0.6, 2.2, 0.05, 0.08); // detune warmth
+        }
+    },
+
+    // Tier 5b — low, minor, decaying
+    somber: function (t) {
+        tone(110, null, "triangle", t, 2.6, 0.16, 0.25);   // A2
+        tone(130.8, null, "triangle", t, 2.6, 0.12, 0.3);  // C3
+        tone(164.8, null, "triangle", t, 2.2, 0.10, 0.35); // E3
+    }
+};
+ensureCtx; // defined above
+function hear(name) { if (!ensureCtx()) return; master.gain.value = MASTER_VOL; cues[name](ctx.currentTime + 0.05); }
+
+</script></body></html>
