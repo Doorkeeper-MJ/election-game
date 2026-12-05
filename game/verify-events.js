@@ -138,7 +138,12 @@ const c1 = built.hand.find(c => c.id === 1), c17 = built.hand.find(c => c.id ===
 const gEst = newGame("R16-2", 1, "v2-2016");
 const estTarget = events.resolveTargets(c1, gEst, () => 0.5).primary[0];
 const lowestAxis = gEst.field.slice().sort((a, b) => a.calib.issues[4] - b.calib.issues[4])[0];
-const estOk = c1.resolver === "establishment" && c17.resolver === "establishment" && estTarget === lowestAxis;
+const gEst2 = newGame("R16-2", 1, "v2-2016");
+const bush = gEst2.field.find(c => c.id === "R16-5"); if (bush) bush.active = false;
+const est2 = events.resolveTargets(c1, Object.assign(gEst2, {}), () => 0.5).primary[0];
+const orderOk = !!est2 && est2.id === "R16-7";           // MJ 2026-12-05: after Bush, Christie (not Kasich)
+const estOk = c1.resolver === "establishment" && c17.resolver === "establishment" && estTarget === lowestAxis && orderOk;
+console.log(`  establishment order (MJ): day one ${estTarget.name}; with Bush out, ${est2 ? est2.name : "nobody"}`);
 check(estOk, "cards 1 / 17 do not land on the establishment candidate");
 verdict(estOk, `cards 1 and 17 read "the establishment candidate" — on day one that is ${estTarget.name} (lowest on the pack's own Establishment axis).`, "establishment reading wrong");
 console.log("");

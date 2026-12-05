@@ -1385,6 +1385,7 @@
         17: { resolver: "establishment", reading: "lands on the establishment candidate (there is no incumbent to point at)" }
       });
       var ESTABLISHMENT_AXIS = AX.ESTABLISHMENT;
+      var ESTABLISHMENT_ORDER = Object.freeze(["R16-5", "R16-7", "R16-9", "R16-3", "R16-2", "R16-4"]);
       var SHOCKS = Object.freeze([
         { date: "2016-02-13", what: "Justice Scalia dies", job32: "partly", before: "2016-02-20", counted: true, evidence: "possible", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" },
         { date: "2016-02-26", what: "Christie endorses Trump", job32: "confirmed", before: "2016-03-01", counted: true, evidence: "probable", source: "Duet Job 32, 2026-12-04 (quotes via summarizer)", checked: "MJ ruling 2026-12-05" },
@@ -1413,6 +1414,7 @@
         CAPS,
         READS,
         ESTABLISHMENT_AXIS,
+        ESTABLISHMENT_ORDER,
         SHOCKS,
         SHOCK_TARGET,
         has,
@@ -1523,6 +1525,12 @@
         }
         if (r === "establishment") {
           const ax = pack.ESTABLISHMENT_AXIS;
+          if (pack.ESTABLISHMENT_ORDER) {
+            for (const id of pack.ESTABLISHMENT_ORDER) {
+              const hit = live.find((c) => c.id === id);
+              if (hit) return { primary: [hit], secondary: [] };
+            }
+          }
           const e = live.slice().sort((a, b) => a.calib.issues[ax] - b.calib.issues[ax] || b.polling - a.polling)[0];
           return { primary: e ? [e] : [], secondary: [] };
         }

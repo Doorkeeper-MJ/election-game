@@ -79,6 +79,14 @@ const READS = Object.freeze({
    candidate LOWEST on that axis, polling breaking ties. No new field. */
 const ESTABLISHMENT_AXIS = AX.ESTABLISHMENT;
 
+/* WHO IS "THE ESTABLISHMENT CANDIDATE" IN 2016 — RULED by MJ 2026-12-05:
+   "after Bush, is not Kasich, but Christie, then Huckabee, then Rubio,
+   then Cruz, then Kasich." The first of these still running is the
+   one. This overrides the Establishment axis above for 2016 (the axis
+   alone put Kasich second). Trump, Carson and Paul are never it; if
+   none of the six is running, the axis decides. */
+const ESTABLISHMENT_ORDER = Object.freeze(["R16-5", "R16-7", "R16-9", "R16-3", "R16-2", "R16-4"]);
+
 /* THE 2016 SHOCK CALENDAR — the record the fire rate is fitted to.
    Duet Job 32 + CC's three checks, 2026-12-04 (spec, STEP-3 INPUTS
    VERIFIED). MJ ruled the density the same day: "Fit to 7" — confirmed
@@ -115,6 +123,6 @@ function reasonFor(need) {
 }
 
 module.exports = Object.freeze({
-    year: YEAR, AGES, AX, LANES, CAPS, READS, ESTABLISHMENT_AXIS, SHOCKS, SHOCK_TARGET,
+    year: YEAR, AGES, AX, LANES, CAPS, READS, ESTABLISHMENT_AXIS, ESTABLISHMENT_ORDER, SHOCKS, SHOCK_TARGET,
     has, reasonFor, reads: READS
 });

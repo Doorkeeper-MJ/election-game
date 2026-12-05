@@ -152,6 +152,12 @@ function resolveTargets(card, game, rng) {
     if (r === "oldest") { const o = oldest(live, pack); return { primary: o ? [o] : [], secondary: [] }; }
     if (r === "establishment") {
         const ax = pack.ESTABLISHMENT_AXIS;
+        if (pack.ESTABLISHMENT_ORDER) {                    // the cycle's own ruling wins (2016: MJ, 2026-12-05)
+            for (const id of pack.ESTABLISHMENT_ORDER) {
+                const hit = live.find(c => c.id === id);
+                if (hit) return { primary: [hit], secondary: [] };
+            }
+        }
         const e = live.slice().sort((a, b) => (a.calib.issues[ax] - b.calib.issues[ax]) || (b.polling - a.polling))[0];
         return { primary: e ? [e] : [], secondary: [] };
     }
