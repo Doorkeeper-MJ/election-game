@@ -1,0 +1,23 @@
+{
+  "project": "Election Game — v2 cluster step 3: the events system (built for v3)",
+  "spec": "vault: 06 - Leisure/Election Game/2026-09-22 04 SPEC — The Cluster (STEP 3 RULINGS block) + 2026-12-05 v3 Plan (ruling 4)",
+  "rule": "A feature is marked passing only after its test ran and passed. Never edit a test to make it pass.",
+  "features": [
+    { "id": "F01", "status": "failing", "what": "Master deck: all 30 prototype card kinds ported, nothing cut; every card carries a cycle (year) tag and a strength-of-evidence tag (default unsupported); evidence lives in one file Job 35 can fill" },
+    { "id": "F02", "status": "failing", "what": "Per-cycle selection: 2016 GOP draws its hand from the master (not 5, 11, 12, 24, 25, each with a stated reason); cards 1 and 17 read 'the establishment candidate'" },
+    { "id": "F03", "status": "failing", "what": "2016 play-layer data pack: candidate ages (Bush 62) and the Job 32 shock calendar (7 of 22 dates), model/ untouched" },
+    { "id": "F04", "status": "failing", "what": "Bursty fire rate from the event dice (hot / quiet news climate), fitted to 7 shocks per 22 dates; fit script prints real vs simulated" },
+    { "id": "F05", "status": "failing", "what": "Event engine: one draw per turn without replacement, resolvers pick targets, effects persist on the live field (polling, momentum, cash), player hit at the same odds as everyone" },
+    { "id": "F06", "status": "failing", "what": "Scandal provenance (true / dirty trick / bad reporting, hidden until the race learns it) with follow-up turns that return damage; Teflon scales damage by authenticity x strength" },
+    { "id": "F07", "status": "failing", "what": "Card 30 (health withdrawal): black-swan, very rare, never the player; forces an exit through step 2's redistribution" },
+    { "id": "F08", "status": "failing", "what": "Leader-floor override: only a TRUE black-swan scandal on the delegate leader switches the floor off for that turn's contests, in the real run and the counterfactual alike" },
+    { "id": "F09", "status": "failing", "what": "turnLoop wiring under profile.events; frozen-2016 byte-identical (Gate A: Trump 1327 / Cruz 978 / Carson 150 / Rubio 16); counterfactual stays honest (no-move season measures zero)" },
+    { "id": "F10", "status": "failing", "what": "Gate E (verify-events.js) written and green; joins gate:all; the five existing gates stay green with their ledgers extended for events" },
+    { "id": "F11", "status": "failing", "what": "200-seed sweep (sweep-events.js): lever bands vs the v1 band and vs step 2; event knobs set from the sweep, not by feel" },
+    { "id": "F12", "status": "failing", "what": "Newsroom UI: event newsflash with cycle + evidence tag shown, follow-up lines (story unravels / correction / story stands), cash and exit effects" },
+    { "id": "F13", "status": "failing", "what": "Sound Tier 4 (klaxon) fires on a black-swan card only; Tier 3 (sting) on a major card; no stacking" },
+    { "id": "F14", "status": "failing", "what": "Voices: context carries news_event only under an events profile; prompts allow citing it and nothing else; debates stay locked; Gate C extended and green" },
+    { "id": "F15", "status": "failing", "what": "Browser check: a seeded v2-2016 season plays to the end with events firing and zero console errors; bundle rebuilt" },
+    { "id": "F16", "status": "failing", "what": "Docs and filing: PROJECT_STATUS handoff, FUTURE_FEATURES, rules/README draft copy, vault filing line, session log, committed and NOT pushed" }
+  ]
+}
