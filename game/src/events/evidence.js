@@ -72,18 +72,18 @@ Object.assign(BY_KIND, {
     7:  K("possible", "Rottinghaus, 'Monkey Business', PS 2014 (Journalist's Resource summary)", [0, 0], "Scandal bites money first; no finance story alone moved polls (Cruz's Goldman loan, Jan 2016: he won Iowa)."),
     8:  K("possible", "Gallup, 'Obama Support Among Bitter Voters Unchanged', 2008", [-2, 0], "Small and fast to fade (Clinton/Flowers 1992, Obama 'bitter' 2008). No Republican case."),
     9:  K("probable", "Gallup Daily tracking, Mar 16-18 and Mar 25-27, 2008", [-4, 0], "Down, then back within about ten days if the candidate answers it (Obama and Wright, 2008)."),
-    10: K("possible", "Yale ISPS, 'Trump's Indictments Actually Decrease Support Among Republicans', Sept 12 2023 (working paper); Romano, Yahoo News, Aug 8 2023 (538 averages)", [-2, 9], "The 'base rallies' story is mostly myth: one rise (+8.8 after the first indictment), then flat (-1.7 after the second); the indictment itself cost 1.6 points among Republicans. It does raise money.", J35V),
+    10: K("possible", "Barari, Coppock, Graham & Padgett, 'Did Trump's Indictments Rally His Base?', Public Opinion Quarterly 88(4), 2024 (Yale ISPS release Sept 12 2023, opened by CC); Romano, Yahoo News, Aug 8 2023 (538 averages, opened by CC)", [-2, 9], "The 'base rallies' story is mostly myth: one rise (+8.8 after the first indictment), then flat (-1.7 after the second); the (second, documents) indictment itself cost 1.6 points among Republicans. It does raise money. Grok (cross-check) thinks the first-indictment rise deserves more weight.", J35V),
     11: K("probable", "Morning Consult, Harris surges after first debates (2019) and loses steam after Detroit; Fortune and TIME on Fiorina, 2015", [6, 12], "Up 6 to 12 points nationally, fading within one to two months unless a win follows."),
     12: K("probable", "Gallup, Perry's 'oops' moment, 2011; Morning Consult, Bloomberg after the Las Vegas debate, 2020", [-5, -3], "Down 3 to 5 points, usually speeding a slide already under way."),
     13: K("probable", "Gallup on the 2008 Democratic race (Clinton, Obama 'bitter')", [0, 1], "Probable that the effect is SMALL: clips confirm a trend rather than start one. Unsupported for a large effect."),
     14: K("probable", "Garthwaite & Moore, Oprah endorsement estimate (upper bound); Rothenberg on the Kennedy endorsement, 2008", [0, 2], "Small for any single endorsement, however covered."),
-    15: K("probable", "Bednar 2018: 'a visit by a candidate increases the vote share … by about 2.4 percentage points'", [1, 3], "Local, a few points, in the state visited."),
-    16: K("probable", "Gallup, 'Iowa, New Hampshire Results Often Shift National Preferences' (Carter-Kennedy, verbatim); YouGov/CBS Iowa after the Paris attacks, Nov 2015", [-8, 9], "Rallies voters to a sitting president (Carter 1979; fades in 3-4 months). With no incumbent, it reshuffles the field: after Paris 2015, Carson -8, Cruz +9 in Iowa. Duet's 'clear' held at probable: the 46-point swing is Duet's arithmetic."),
+    15: K("probable", "Bednar, Applied Economics Letters 25(10), 2018 (abstract opened): 'a visit by a candidate increases the vote share … by about 2.4 percentage points' (one Democratic primary)", [1, 3], "Local, a few points, in the state visited."),
+    16: K("probable", "Gallup 103537 and 102265 (Carter-Kennedy, opened by CC and the Source Opener); YouGov/CBS Iowa, Nov 15-19 2015, and Quinnipiac Iowa after the Paris attacks (Carson 28 to 18, Cruz 10 to 23)", [-8, 9], "Rallies voters to a sitting president (Carter 1979; fades in 3-4 months). With no incumbent, it reshuffles the field: after Paris 2015, Carson -8, Cruz +9 in Iowa. Duet's 'clear' held at probable: the 46-point swing is Duet's arithmetic."),
     17: K("possible", "Gallup retrospective on Carter (Camp David)", [0, 2], "Small and short, for a sitting president; gone within about nine months."),
     18: K("probable", "As kind 16 (Gallup verbatim; YouGov/CBS 2015)", [-8, 9], "As kind 16: the hostage seizure (Nov 1979) is the strongest case."),
     19: K("unsupported", null, null, "No event study; trade sorts voters as an issue (NPR, Michigan 2016) but no trade-war event moved primary polls."),
     20: K("possible", "Quinnipiac, Dec 2023 (Ukraine and Israel aid debates)", [0, 0], "None measured."),
-    21: K("probable", "Cohen, Karol, Noel & Zaller, 'Polls or Pols?' (Brookings): 'endorsements influence polls about three times more than polls influence endorsements'", [0, 3], "Large added together, small singly (Kennedy for Obama 2008, 'wasn't important'). Duet's 'clear in aggregate' held at probable."),
+    21: K("probable", "Cohen, Karol, Noel & Zaller, 'Polls or Pols?', Brookings, June 1 2003 (quote opened word for word by the Source Opener): 'endorsements influence polls about three times more than polls influence endorsements'; The Party Decides, 2008", [0, 3], "Large added together, small singly (Kennedy for Obama 2008, 'wasn't important'). Duet's 'clear in aggregate' held at probable."),
     22: K("probable", "Brookings, 'Polls or Pols?': with polls and endorsements known, 'the effect of money falls to near zero'", [0, 1], "Prolongs a campaign more than it moves polls (Adelson for Gingrich 2012, Bloomberg 2020, Jeb's super PAC 2016)."),
     23: K("possible", "Garthwaite & Moore (Oprah, upper bound); Pew poll at the time (15% more, 15% less likely)", [0, 1], "Small; probable only for a mega-celebrity with a matching audience."),
     24: K("probable", "Las Vegas Sun, 2008 ('the Culinary didn't deliver'); CBS, 'Losing With A Union Label'", [0, 2], "Small or mixed; organisation helps in caucuses more than in polls. Democratic only."),
@@ -96,7 +96,49 @@ Object.assign(BY_KIND, {
 });
 
 // Year-specific (2016 has no sitting president in the Republican race).
+// MJ ruling 1 (2026-12-05): foreign crisis and hostile act are "probable" only with a sitting
+// president in the race; "possible" in 2016 (fixed after the Critic's stop round, same day).
+BY_YEAR[2016][16] = K("possible", "YouGov/CBS Iowa, Nov 15-19 2015 (opened by the Source Opener; the link to Paris is our framing, not the page's); Quinnipiac Iowa (via cross-check); no sitting president in the race", [-8, 9], "No incumbent to rally to; one Iowa poll showed a reshuffle (Carson -8, Cruz +9). Thin.");
+BY_YEAR[2016][18] = K("possible", "As 2016 card 16", [-8, 9], "As 2016 card 16.");
 BY_YEAR[2016][2] = K("possible", "As kind 2 (Pew 1992; NBC News, Michigan 2008 exit poll)", [0, 0], "Open race: economy-first voters did not sort clearly by candidate (Michigan 2008).");
+
+
+/* ONE TARGET PER CARD — what the sizes build aims at (fixed after the Critic's stop round,
+   2026-12-05: `effect.polling` is the SPREAD of real cases, not a target; aiming at
+   card 10's spread [-2, 9] would have made it a gain, against MJ's ruling 3).
+   The TYPICAL effect on the card's own target(s), full size, polling points; momentum
+   follows in proportion. Typical, not the record: Gemini's cross-check warned that the
+   famous cases are outliers (most debates move national polls under 2 points; most
+   dropouts are 1-4% candidates). CC's proposal under MJ's ruling 2; the sizes build
+   tests it with the sweep. null = no card effect to aim at. */
+const TARGET = {
+    1:  { primary: +0.5 },               2:  { primary: -2,   secondary: +1 },
+    3:  { primary: +0.5 },               4:  { primary: -0.5 },
+    5:  { primary: +0.5 },               6:  { primary: -4 },
+    7:  { primary: +0.5 },               8:  { primary: -1 },
+    9:  { primary: -2 },                 10: { primary: -1.5, secondary: 0 },   // MJ ruling 3: a small loss, no rally
+    11: { primary: +4 },                 12: { primary: -3,   secondary: +0.5 },
+    13: { primary: +0.5 },               14: { primary: +1 },
+    15: { primary: +1.5 },               16: { primary: +4,   secondary: -2 },   // with a sitting president
+    17: { primary: +1 },                 18: { primary: +2,   secondary: -1 },
+    19: { primary: +0.5 },               20: { primary: 0 },
+    21: { primary: +1.5 },               22: { primary: +0.5 },                 // the cash stays; the polls barely move
+    23: { primary: +0.5 },               24: { primary: +1 },
+    25: { primary: +5 },                 26: { primary: -0.5 },
+    27: { primary: -1 },                 28: { primary: -0.5 },
+    29: { primary: +0.5 },               30: null
+};
+const TARGET_BY_YEAR = {
+    2016: {                                  // an open race: no sitting president
+        2:  { primary: -0.5, secondary: 0 },
+        16: { primary: +1.5, secondary: -1.5 },
+        18: { primary: +1,   secondary: -1 }
+    }
+};
+function targetFor(year, cardId) {
+    const y = TARGET_BY_YEAR[year] && cardId in TARGET_BY_YEAR[year] ? TARGET_BY_YEAR[year][cardId] : TARGET[cardId];
+    return y === undefined ? null : y;
+}
 
 function lookup(year, cardId) {
     const y = BY_YEAR[year] && BY_YEAR[year][cardId];
@@ -125,4 +167,4 @@ function counts(year) {
     return out;
 }
 
-module.exports = { STRENGTHS, BY_KIND, BY_YEAR, lookup, audit, counts };
+module.exports = { STRENGTHS, BY_KIND, BY_YEAR, TARGET, TARGET_BY_YEAR, targetFor, lookup, audit, counts };
