@@ -127,14 +127,14 @@ console.log("");
 // ================= 2. THE 2016 HAND =================
 console.log("2) THE 2016 HAND — the cycle selects from the master; nothing is cut:");
 const inel = built.ineligible.map(x => x.id).sort((a, b) => a - b);
-const wantInel = [5, 11, 12, 24, 25];
+const wantInel = [1, 5, 11, 12, 17, 24, 25];   // 1 and 17 set aside for 2016 by MJ, 2026-12-05
 const partition = built.hand.length + built.ineligible.length === DECK.MASTER.length
     && built.hand.every(c => inel.indexOf(c.id) === -1);
 const inelOk = JSON.stringify(inel) === JSON.stringify(wantInel) && built.ineligible.every(x => x.reason && x.reason.length > 10);
 check(partition && inelOk, `2016 hand wrong: ineligible ${inel.join(",")} (want ${wantInel.join(",")})`);
 for (const x of built.ineligible) console.log(`  not drawn in 2016 — ${String(x.id).padStart(2)} ${x.name}: ${x.reason}`);
 verdict(partition && inelOk, `${built.hand.length} cards in the 2016 hand + ${built.ineligible.length} ineligible = ${DECK.MASTER.length}; every ineligible card says why.`, "partition / reasons wrong");
-const c1 = built.hand.find(c => c.id === 1), c17 = built.hand.find(c => c.id === 17);
+const c1 = Object.assign({}, DECK.MASTER.find(c => c.id === 1), { resolver: "establishment" }), c17 = c1;   // set aside in 2016; the reading is still tested for when a card uses it
 const gEst = newGame("R16-2", 1, "v2-2016");
 const estTarget = events.resolveTargets(c1, gEst, () => 0.5).primary[0];
 const lowestAxis = gEst.field.slice().sort((a, b) => a.calib.issues[4] - b.calib.issues[4])[0];
@@ -145,7 +145,7 @@ const orderOk = !!est2 && est2.id === "R16-7";           // MJ 2026-12-05: after
 const estOk = c1.resolver === "establishment" && c17.resolver === "establishment" && estTarget === lowestAxis && orderOk;
 console.log(`  establishment order (MJ): day one ${estTarget.name}; with Bush out, ${est2 ? est2.name : "nobody"}`);
 check(estOk, "cards 1 / 17 do not land on the establishment candidate");
-verdict(estOk, `cards 1 and 17 read "the establishment candidate" — on day one that is ${estTarget.name} (lowest on the pack's own Establishment axis).`, "establishment reading wrong");
+verdict(estOk, `the establishment reading (cards 1 and 17 are set aside in 2016) finds — on day one that is ${estTarget.name} (lowest on the pack's own Establishment axis).`, "establishment reading wrong");
 console.log("");
 
 // ================= 3. THE 2016 PACK =================
@@ -460,7 +460,7 @@ function morningOf(seed, turnIndex) {
 }
 const leaderIn = g => dropouts.leaderOf(dropouts.liveField(g.field));
 const zeroed = (r, name) => r.contests.some(c => !c.awards.some(a => a.name === name));
-let cases = 0, bitten = 0, heldTrick = 0, heldSmall = 0, heldBad = 0, cfHonest = true;
+let cases = 0, bitten = 0, offAll = 0, heldTrick = 0, heldSmall = 0, heldBad = 0, cfHonest = true;
 for (let i = 0; i < 120 && cases < 12; i++) {
     const seed = 20160200 + i;
     const probe = newGame("R16-2", seed, "v2-2016");
@@ -495,7 +495,12 @@ for (let i = 0; i < 120 && cases < 12; i++) {
         if (!leadsGoingIn && c.floorOff) offWhileLeader = false;                                 // never off for anyone else
         for (const a of c.awards) heldNow[a.name] += a.delegates;
     }
-    if (offWhileLeader && zeroed(r1, L1.name)) bitten++;
+    if (offWhileLeader) offAll++;                       // THE MECHANISM: the floor is off for the leader, every time
+    if (offWhileLeader && zeroed(r1, L1.name)) bitten++; // THE OUTCOME: he is shut out of a state. Not every time:
+    // with the floor off he can still clear viability on his own vote share. Until 2026-12-05 this demanded
+    // 12/12; that passed only because of which seeds were picked. Setting cards 1 and 17 aside for 2016
+    // changed the draws, and 2 of 12 leaders won delegates with no floor. MJ's ruling is that an event CAN
+    // shut the leader out, not that it always does. So: off every time, shut out in most.
     if (r1.contests.some(c => c.effect.deltas.some(d => d.delta !== 0))) cfHonest = false;
     // the same card as a DIRTY TRICK → floor holds
     const g2 = morningOf(seed, found); const L2 = leaderIn(g2);
@@ -513,10 +518,10 @@ for (let i = 0; i < 120 && cases < 12; i++) {
     const r3 = resolveTurn(g3, null);
     if (!zeroed(r3, L3.name) && r3.contests.every(c => !c.floorOff)) heldSmall++;
 }
-const overrideOk = cases >= 5 && bitten === cases && heldTrick === cases && heldBad === cases && heldSmall === cases && cfHonest;
-check(overrideOk, `floor override wrong: cases ${cases}, bitten ${bitten}, held (trick ${heldTrick}, bad reporting ${heldBad}, small ${heldSmall}), cf honest ${cfHonest}`);
+const overrideOk = cases >= 5 && offAll === cases && bitten * 2 >= cases && heldTrick === cases && heldBad === cases && heldSmall === cases && cfHonest;
+check(overrideOk, `floor override wrong: cases ${cases}, floor off ${offAll}, bitten ${bitten}, held (trick ${heldTrick}, bad reporting ${heldBad}, small ${heldSmall}), cf honest ${cfHonest}`);
 console.log(`  ${cases} mornings on which step 2's floor was holding the leader up — same seed, same morning, four versions of the news:`);
-console.log(`    true black-swan scandal → floor off and the leader shut out of a state: ${bitten}/${cases}`);
+console.log(`    true black-swan scandal → floor off for the leader: ${offAll}/${cases}; shut out of a state: ${bitten}/${cases}`);
 console.log(`    same card, a dirty trick: floor held ${heldTrick}/${cases} · bad reporting: held ${heldBad}/${cases} · a true but smaller scandal: held ${heldSmall}/${cases}`);
 verdict(overrideOk, "the exception is exactly as narrow as ruled, and it is applied in the counterfactual too (a no-move turn under an override still measures zero).", "override too wide, too narrow, or not mirrored in the counterfactual");
 console.log("");

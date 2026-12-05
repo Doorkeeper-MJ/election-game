@@ -70,7 +70,7 @@ const KINDS = [
         quadrant: Q.PSY, tier: "major", resolver: "random_active", scandal: true,
         primary: { polling: -4, momentum: -20 } },
     { id: 7, category: "Scandal", name: "Dark Money Revealed", description: "Campaign finance irregularities",
-        quadrant: Q.CUL, tier: "minor", resolver: "lane:moderates", needs: ["lane:moderates"],
+        quadrant: Q.CUL, tier: "minor", resolver: "lane:outsiders", needs: ["lane:outsiders"],
         primary: { polling: +2, momentum: +6 } },
     { id: 8, category: "Scandal", name: "Social Media Leak", description: "Private messages surface",
         quadrant: Q.PSY, tier: "major", resolver: "random_active", scandal: true,

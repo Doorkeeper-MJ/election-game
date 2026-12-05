@@ -44,13 +44,13 @@ const LANES = Object.freeze({
     doves:           { axis: AX.FOREIGN, op: "<=", value: 4, reading: "the doves (Foreign Policy 4 or under)" },
     anti_globalists: { axis: AX.TRADE, op: ">=", value: 7, reading: "the protectionists (Trade 7+)" },
     fiscal_hawks:    { axis: AX.ECONOMY, op: ">=", value: 6, reading: "the candidates running on jobs and prices (Economy/Jobs 6+)" },
-    moderates:       { axis: AX.ESTABLISHMENT, op: ">=", value: 7, reading: "the outsiders (Establishment axis 7+): exposed insider money helps whoever runs against the insiders" },
+    outsiders:       { axis: AX.ESTABLISHMENT, op: ">=", value: 7, reading: "the outsiders (Establishment axis 7+): exposed insider money helps whoever runs against the insiders" },
     progressives:    null
 });
 
 /* What 2016 GOP can play. A card's `needs` are checked against this. */
 const CAPS = Object.freeze({
-    "incumbent_or_establishment": true,   // no incumbent to point at → read as the establishment candidate (below)
+    "incumbent_or_establishment": false,  // SET ASIDE by MJ 2026-12-05 (cards 1 and 17): Obama was president; good national news helps no Republican
     "money": true,                        // step 1: the war chest
     "ages": true,                         // AGES above
     "dropouts": true,                     // step 2: a forced exit has somewhere to go
@@ -60,6 +60,7 @@ const CAPS = Object.freeze({
 });
 
 const REASONS = Object.freeze({
+    "incumbent_or_establishment": "set aside for 2016 (MJ, 2026-12-05): Obama was president, so good national news under him helps no Republican",
     "debates": "debates are held for step 5 — the first debate in the game is the real thing, a choice, not a card (MJ, 2026-11-01)",
     "party:Democrat": "needs a Democrat; this is a one-party primary",
     "no_native_exit_endorsement": "the exit-and-endorse is modeled natively since step 2 (dropouts.js) — the card would double it",
