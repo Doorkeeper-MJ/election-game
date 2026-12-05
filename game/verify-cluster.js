@@ -31,7 +31,8 @@
       v2-2016 (zero-move season -> zero deltas).
 
    4  DROPOUT CONSERVATION (LIVE at step 2) — total field polling is
-      conserved across the season (+/-0.01) under both profiles; frozen
+      conserved across the season (+/-0.01) under both profiles (since
+      step 3: start + every polling move the news recorded = end); frozen
       records zero exits; and every exit obeys the rules: never the
       player, never the delegate leader, flows sum to the departing
       polling, the endorsee was still in the race, the live field never
@@ -49,7 +50,9 @@
       he leads the race in — proves frozen is untouched and the count has
       teeth); under v2-2016 the leader is in the awards of EVERY contest
       across many seeds, no floor lift ever fails, and |momentum| never
-      exceeds MOMENTUM_CAP. The Slice 2 no-op invariant in check 3 is what
+      exceeds MOMENTUM_CAP. (Since step 3 a contest whose floor a TRUE
+      black-swan scandal switched off is counted apart — MJ's exception;
+      Gate E owns that path.) The Slice 2 no-op invariant in check 3 is what
       proves the floor is applied identically in the counterfactual.
 
    Usage:  node verify-cluster.js [seed]   (default 20160201)
@@ -245,11 +248,19 @@ for (let i = 0; i < DROP_SEEDS; i++) {
         const g = newGame("R16-2", 20160300 + i, prof);
         const before = g.field.reduce((s, c) => s + c.polling, 0);
         let minLive = g.field.length;
+        // STEP 3 — the ledger gains one line. An event moves polling on purpose (a
+        // scandal costs points; a correction returns them). Every such move is
+        // recorded on the result, so conservation is now: start + everything the
+        // news did = end. A forced exit (card 30) redistributes and nets to zero.
+        let newsMoved = 0;
         while (g.turnIndex < g.turns.length) {
-            resolveTurn(g, null);
+            const r = resolveTurn(g, null);
+            if (r.event) for (const t of r.event.targets) if (!t.exited) newsMoved += t.polling;
+            for (const f of (r.eventFollowUps || [])) newsMoved += f.returned.polling + (f.whiff ? f.whiff.polling : 0);
             minLive = Math.min(minLive, g.field.filter(c => c.active !== false).length);
         }
-        const after = g.field.reduce((s, c) => s + c.polling, 0);
+        if (prof === "frozen-2016" && newsMoved !== 0) ruleBreaks.push(`frozen-2016 seed ${g.seed}: an event moved polling`);
+        const after = g.field.reduce((s, c) => s + c.polling, 0) - newsMoved;
         if (Math.abs(before - after) > 0.01) { consOk = false; ruleBreaks.push(`${prof} seed ${g.seed}: polling ${before.toFixed(3)} → ${after.toFixed(3)}`); }
         if (prof === "frozen-2016") { frozenExits += g.exits.length; continue; }
         v2Exits += g.exits.length;
@@ -336,7 +347,7 @@ function moneySeason(playerId, seed, profileName, buy) {
         spent += pm.spent; bought += pm.bought;
         if (pm.bought > CFG.MONEY_MAX_EXTRA_PER_TURN) overCeiling++;
         if (pm.bought > Math.max(0, turn.contests.length * moneyLever.MAX_PER_STATE - CFG.EFFORT_POOL)) overCapacity++;
-        if (p.cash !== before - pm.spent) throw new Error("cash trail broke");
+        if (p.cash !== before + (pm.cashFromNews || 0) - pm.spent) throw new Error("cash trail broke");   // step 3: a mega-donor card may ADD cash
     }
     const sorted = g.field.slice().sort((a, b) => b.delegates - a.delegates);
     const me = g.field.find(c => c.id === playerId);
@@ -393,7 +404,7 @@ console.log(`7) MOMENTUM BRAKE — the leader is never zeroed by momentum (MJ 20
 // Leader-zero contests: before each contest the unique delegate leader (>0) must appear in
 // its awards. Reconstructed from the awards trail (delegates going in = start-of-turn + awards so far).
 function leaderZeros(g, moveFn) {
-    let zeros = 0, total = 0, floorFails = 0, lifts = 0, momOver = 0;
+    let zeros = 0, total = 0, floorFails = 0, lifts = 0, momOver = 0, byEvent = 0;
     while (g.turnIndex < g.turns.length) {
         const before = {}; for (const c of g.field) before[c.name] = c.delegates;
         const r = resolveTurn(g, moveFn ? moveFn(g) : null);
@@ -404,13 +415,18 @@ function leaderZeros(g, moveFn) {
                 else if (before[n] === before[best]) tie = true;
             }
             total++;
-            if (best && before[best] > 0 && !tie && !c.awards.some(a => a.name === best)) zeros++;
+            // STEP 3 — MJ's one exception: a contest where a TRUE black-swan scandal
+            // switched the leader's floor off (c.floorOff, recorded by the brake) is
+            // counted apart. Anything else that zeroes the leader is still the bug.
+            if (best && before[best] > 0 && !tie && !c.awards.some(a => a.name === best)) {
+                if (c.floorOff && c.floorOff === best) byEvent++; else zeros++;
+            }
             if (c.leaderFloor) { if (c.leaderFloor.held) lifts++; else floorFails++; }
             for (const a of c.awards) before[a.name] += a.delegates;
         }
         if (g.profile.momentumBrake) for (const c of g.field) if (Math.abs(c.momentum) > CFG.MOMENTUM_CAP + 1e-9) momOver++;
     }
-    return { zeros, total, floorFails, lifts, momOver };
+    return { zeros, total, floorFails, lifts, momOver, byEvent };
 }
 // 7a — frozen reproduces the recorded bug (Cruz 150/150 on 2016-03-08 at seed 20160201).
 const bug = leaderZeros(newGame("R16-2", DEFAULT_SEED, "frozen-2016"), null);
@@ -419,17 +435,17 @@ verdict(bug.zeros > 0, `frozen-2016, seed ${DEFAULT_SEED}: leader zeroed in ${bu
     "frozen did not reproduce the bug");
 // 7b — v2 never: hands-off AND an aggressive challenger (the strategy that triggers the runaway).
 const BRAKE_SEEDS = 60;
-let z = 0, tot = 0, ff = 0, lf = 0, mo = 0;
+let z = 0, tot = 0, ff = 0, lf = 0, mo = 0, ev = 0;
 const aggressive = g => { const t = g.turns[g.turnIndex]; return { effort: spreadEffort(t, CFG.EFFORT_POOL), emphasis: 4, spend: 0 }; };
 for (let i = 0; i < BRAKE_SEEDS; i++) {
     for (const mv of [null, aggressive]) {
         const r = leaderZeros(newGame("R16-2", 20160200 + i, "v2-2016"), mv);
-        z += r.zeros; tot += r.total; ff += r.floorFails; lf += r.lifts; mo += r.momOver;
+        z += r.zeros; tot += r.total; ff += r.floorFails; lf += r.lifts; mo += r.momOver; ev += r.byEvent;
     }
 }
 const brakeOk = z === 0 && ff === 0 && mo === 0;
 check(brakeOk, `brake failed: leader-zero ${z}, floor fails ${ff}, momentum over cap ${mo}`);
-console.log(`  v2-2016, ${BRAKE_SEEDS} seeds × {hands-off, all-in Cruz}: ${tot} contests · leader zeroed ${z} · floor lifts ${lf} (failed ${ff}) · momentum over ±${CFG.MOMENTUM_CAP}: ${mo}`);
+console.log(`  v2-2016, ${BRAKE_SEEDS} seeds × {hands-off, all-in Cruz}: ${tot} contests · leader zeroed by momentum ${z} · by a true black-swan scandal (MJ's exception; Gate E proves the path) ${ev} · floor lifts ${lf} (failed ${ff}) · momentum over ±${CFG.MOMENTUM_CAP}: ${mo}`);
 verdict(brakeOk, "the delegate leader took delegates in every contest he was in; every floor lift held; momentum stayed inside the band. (Check 3's no-op invariant proves the floor is applied identically in the counterfactual.)",
     "leader zeroed / floor failed / band breached");
 console.log("");

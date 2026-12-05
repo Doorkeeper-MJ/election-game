@@ -1,0 +1,34 @@
+sweep-events — 200 seeds · POLL_SCALE 0.5 · MOM_SCALE 1 · swan weight 0.5 · Teflon max 0.8 · climate stay 0.7 / →hot 0.1521 / fire 0.65|0.15
+row                           frozen (v1)    step 2    step 3  step 3 avg dels   step 3 modal winner
+Cruz  hands-off                   18.0%     23.5%     22.5%              773   Donald Trump (153)
+Cruz  emphasis-only               25.5%     34.5%     35.0%              809   Donald Trump (129)
+Cruz  effort-only                 36.0%     46.0%     45.0%              833   Donald Trump (110)
+Cruz  effort+emphasis             41.0%     51.0%     50.5%              852   Ted Cruz (101)
+Cruz  effort+emphasis+$           41.0%     56.0%     53.0%              857   Ted Cruz (106)
+Trump hands-off                   82.0%     76.5%     76.5%              860   Donald Trump (153)
+Jeb   effort+emphasis+MAX$         0.0%      0.0%      0.0%              292   Donald Trump (155)
+
+v2-2016 hands-off, 200 seasons: 7.16 events/season (sd 2.71; target 7.00 of 22 dates; 0 seasons with none; min 2 max 16)
+  by tier: minor 815 · major 504 · black swan 112  →  a black swan in 48% of seasons · health withdrawals 6 (3.0% of seasons)
+  single-target cards: 1081 · on the player (Cruz) 136 (12.6%)
+  scandals fired 201 · resolved: true 75 · dirty trick 53 · bad reporting 59
+  leader's floor switched off by a true black-swan scandal: 2 turns · leader zeroed in 0 of those contests · leader zeroed by momentum alone: 0 of 11200 (must be 0)
+  exits/season 5.08 (step 2: 5.08)
+  TEFLON — mean polling hit from a scandal, by who took it:
+    Rubio -1.76 (n 30) · Bush -1.71 (n 19) · Carson -1.39 (n 53) · Christie -1.39 (n 4) · Paul -1.28 (n 10) · Kasich -1.19 (n 6) · Cruz -1.03 (n 42) · Trump -0.53 (n 37)
+  cards drawn (times in 200 seasons):
+    Peace Deal 78 · Cognitive Test Demanded 70 · Celebrity Endorsement 69 · Stock Market Crash 68 · Major Endorsement Covered 66 · Military Incident 66 · Town Hall Success 65 · Dark Money Revealed 64 · Viral Moment 64 · Economic Boom 64 · Age/Fitness Questioned 64 · Recession Fears 62 · Opposition Research Drop 61 · Major Party Figure Endorses 60 · Trade War Escalates 60 · Ally in Crisis 59 · Gas Price Spike 59 · Health Scare 59 · Past Statements Resurface 56 · Social Media Leak 54 · Health Cleared 51 · Mega-Donor Enters 39 · Foreign Policy Crisis 37 · Legal Trouble 30 · Candidate Withdraws (Health) 6
+
+the news, seed 20160000, v2-2016 hands-off:
+  2016-02-20  [minor     ] Town Hall Success: Rubio  (2016 · evidence: unsupported)  Rubio +1.0
+  2016-03-12  [major     ] Peace Deal: Rubio  (2016 · evidence: unsupported)  Rubio +2.0
+  2016-03-15  [major     ] Recession Fears: Trump  (2016 · evidence: unsupported)  Trump -1.5, Cruz +0.5, Rubio +0.5
+  2016-03-22  [minor     ] Dark Money Revealed  (2016 · evidence: unsupported)  Trump +1.0, Cruz +1.0, Carson +1.0
+  2016-04-01  [major     ] Viral Moment: Rubio  (2016 · evidence: unsupported)  Rubio +1.5
+  2016-04-05  [black_swan] Foreign Policy Crisis  (2016 · evidence: unsupported)  Trump +2.5, Rubio +2.5, Carson -1.5
+  2016-04-09  [minor     ] Cognitive Test Demanded: Trump  (2016 · evidence: unsupported)  Trump -1.0
+  2016-04-19  [major     ] Major Party Figure Endorses: Carson  (2016 · evidence: unsupported)  Carson +2.0
+  2016-05-03  [minor     ] Ally in Crisis  (2016 · evidence: unsupported)  Trump -0.5, Cruz -0.5, Rubio -0.5
+  2016-05-17  [black_swan] Mega-Donor Enters: Carson  (2016 · evidence: unsupported)  Carson +2.0
+  2016-05-24  [minor     ] Celebrity Endorsement: Rubio  (2016 · evidence: unsupported)  Rubio +0.5
+  final: Trump 804 / Cruz 737 / Rubio 518 / Carson 396 / Bush 20

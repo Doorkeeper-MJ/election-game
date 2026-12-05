@@ -166,7 +166,7 @@ console.log("");
 check(ctx.player.campaign_cash_remaining === undefined, "frozen-2016 context leaked a campaign_cash field");
 check(ctx.levers_available_to_player.war_chest === undefined, "frozen-2016 context leaked the war_chest lever");
 const gm = newGame("R16-2", SEED, "v2-2016");
-let spentTotal = 0, boughtTotal = 0, cashTrail = true;
+let spentTotal = 0, boughtTotal = 0, donated = 0, cashTrail = true;
 while (gm.turnIndex < gm.turns.length) {
     const turn = gm.turns[gm.turnIndex];
     const biggest = turn.contests.slice().sort((a, b) => b.delegates - a.delegates)[0];
@@ -174,13 +174,14 @@ while (gm.turnIndex < gm.turns.length) {
     const before = pm.cash;
     const res = resolveTurn(gm, { effort: { [biggest.state]: 3 }, emphasis: null, spend: 2 });
     spentTotal += res.playerMoves.spent; boughtTotal += res.playerMoves.bought;
-    if (pm.cash !== before - res.playerMoves.spent) cashTrail = false;
+    donated += res.playerMoves.cashFromNews || 0;   // step 3: an event (the mega-donor card) may ADD cash
+    if (pm.cash !== before + (res.playerMoves.cashFromNews || 0) - res.playerMoves.spent) cashTrail = false;
     const c2 = context.build(gm, res);
     if (c2.player.campaign_cash_remaining !== pm.cash) cashTrail = false;
     if (c2.this_turn_result.player_extra_effort_bought_this_turn !== res.playerMoves.bought) cashTrail = false;
 }
 const pmEnd = gm.field.find(c => c.id === gm.playerId);
-check(cashTrail && pmEnd.cash === pmEnd.funds - spentTotal, "v2-2016 campaign_cash in context does not track the player's cash");
+check(cashTrail && pmEnd.cash === pmEnd.funds + donated - spentTotal, "v2-2016 campaign_cash in context does not track the player's cash");
 check(typeof ctx.levers_available_to_player.where_to_campaign === "string", "levers text missing");
 console.log("MONEY FIELDS — absent under frozen-2016, exact under v2-2016:");
 console.log(`  v2-2016 Cruz: start ${pmEnd.funds} · bought ${boughtTotal} pts · spent ${spentTotal} · remaining ${pmEnd.cash} · context tracked every turn: ${cashTrail}`);

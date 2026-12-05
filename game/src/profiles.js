@@ -45,6 +45,18 @@ const PROFILES = Object.freeze({
         momentumBrake: true,
         events: true,
         opponentMoves: true
+    }),
+    // DEV / SWEEP ONLY — v2-2016 with the news switched off: the step-2 world,
+    // kept so a sweep can show what the events did, lever by lever, on the same
+    // seeds. Never offered to the player.
+    "v2-2016-noevents": Object.freeze({
+        name: "v2-2016-noevents",
+        cycle: 2016,
+        money: true,
+        dropouts: true,
+        momentumBrake: true,
+        events: false,
+        opponentMoves: true
     })
 });
 

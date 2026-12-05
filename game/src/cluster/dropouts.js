@@ -208,4 +208,30 @@ function apply(game) {
     return exits;
 }
 
-module.exports = { enabled, apply, noteContest, liveField, isActive, leaderOf, issueDistance, proximity, redistribute, pickEndorsee, streakAllowance };
+// A forced exit (step 3 — card 30, the health withdrawal). Same exit, same
+// three-part redistribution, same record; the caller has already chosen who
+// (never the player, never the leader) and checked the minimum field.
+// Returns the exit record, or null when it cannot happen.
+function forceExit(game, leaver, reason) {
+    if (!enabled(game) || !leaver || leaver.active === false) return null;
+    if (leaver.id === game.playerId) return null;                       // the player never exits — whatever the cause
+    const live = liveField(game.field);
+    if (live.length - 1 < CFG.DROPOUT_MIN_FIELD) return null;
+    const survivors = live.filter(c => c !== leaver);
+    const turn = game.turns[game.turnIndex];
+    const r = redistribute(leaver, survivors, game.cycle);
+    leaver.active = false;
+    leaver.exit = { turnIndex: game.turnIndex, date: turn ? turn.date : null, reason: reason };
+    const x = {
+        name: leaver.name, id: leaver.id, reason: reason,
+        turnIndex: game.turnIndex, date: leaver.exit.date,
+        delegatesKept: leaver.delegates,
+        polling: Math.round(leaver.pollingAtExit * 100) / 100,
+        endorsed: r.endorsed, endorsedId: r.endorsedId,
+        flows: r.flows
+    };
+    game.exits = (game.exits || []).concat([x]);
+    return x;
+}
+
+module.exports = { enabled, apply, forceExit, noteContest, liveField, isActive, leaderOf, issueDistance, proximity, redistribute, pickEndorsee, streakAllowance };

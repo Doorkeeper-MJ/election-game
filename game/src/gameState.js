@@ -84,7 +84,8 @@ function newGame(playerId, seed, profileName) {
         nominee: null,
         clinch: cycle2016.delegatesToClinch,   // 1237
         history: [],
-        exits: []                    // step 2 — campaign suspensions this season (dropouts.js)
+        exits: [],                   // step 2 — campaign suspensions this season (dropouts.js)
+        eventState: null             // step 3 — the deck, the news climate, pending scandals (events.js builds it on the first events turn)
     };
 }
 

@@ -25,8 +25,11 @@
    Applied identically in the legibility counterfactual (turnLoop calls
    award() for both runs), so the shadow run sees the same world and
    the gold line never credits the floor to the player's moves.
-   MJ's exception — an EVENT (scandal-class card) may still zero the
-   leader — lands with step 3; the floor here is unconditional.
+   MJ's exception — an EVENT may still zero the leader — landed with
+   step 3: award() takes the name of the candidate whose floor is OFF
+   this turn (events.floorOff: a TRUE, black-swan-tier scandal on the
+   delegate leader, and nothing else). Passed identically to the
+   counterfactual.
 
    RULE 2 — MOMENTUM BAND. After every contest (momentum compounds
    within a turn) cumulative momentum is clamped to ±MOMENTUM_CAP for
@@ -46,11 +49,16 @@ function enabled(profile) {
 // `rng` is the stream to draw from (real contest dice, or the
 // counterfactual's restored copy). Returns { awards, floor } where floor
 // is null or { name, lift, tries }.
-function award(totalDel, live, cycle, rng, profile) {
+function award(totalDel, live, cycle, rng, profile, floorOffName) {
     if (!enabled(profile)) return { awards: awardDelegates(totalDel, live, cycle, rng), floor: null };
 
     const leader = leaderOf(live);
     if (!leader) return { awards: awardDelegates(totalDel, live, cycle, rng), floor: null };
+    // STEP 3 — MJ's one exception: a TRUE black-swan scandal on the leader this turn
+    // (events.floorOff) switches his floor off. He may still clear the gate on his own.
+    if (floorOffName && floorOffName === leader.name) {
+        return { awards: awardDelegates(totalDel, live, cycle, rng), floor: null, floorOff: leader.name };
+    }
 
     const diceState = rng.getState();
     const delsBefore = live.map(c => c.delegates);

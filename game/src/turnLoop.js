@@ -42,6 +42,14 @@
      - dropouts.noteContest keeps the streaks from the REAL run only.
    Under frozen-2016: liveField === the whole field, award() is a straight
    awardDelegates call, no clamp, no exits — byte-identical to v1.
+
+   v2 step 3 (events), profile-gated: events.apply runs right after the
+   dropouts, from the per-turn event dice. Its effects are PERSISTENT on
+   the live field and land before the legibility snapshot, so the real
+   run and the counterfactual see the same news. result.event /
+   result.eventFollowUps carry it; a forced exit joins result.exits; a
+   TRUE black-swan scandal on the leader switches his floor off for the
+   turn (both runs). Under frozen-2016: event null, nothing drawn.
    ============================================================ */
 
 const { processContestMomentum } = require("../../model/engine.js");
@@ -50,6 +58,7 @@ const emphasisLever = require("./levers/emphasisLever.js");
 const moneyLever = require("./levers/moneyLever.js");
 const dropouts = require("./cluster/dropouts.js");
 const brake = require("./cluster/momentumBrake.js");
+const events = require("./events/events.js");
 const RNG = require("./rng.js");
 
 /* Legibility effect (Slice 2): authoritative − counterfactual, per candidate.
@@ -93,6 +102,14 @@ function resolveTurn(game, moves) {
     // anything else this turn. [] unless game.profile.dropouts.
     const exits = dropouts.apply(game);
 
+    // STEP 3 — the news. One draw from game.dice.event(turnIndex), BEFORE the war
+    // chest and every contest, so the legibility snapshot below already holds it
+    // and the counterfactual sees the same world. Nothing unless game.profile.events.
+    // A health withdrawal (card 30) joins today's exits.
+    const news = events.apply(game);
+    for (const x of news.exits) exits.push(x);
+    const floorOff = events.floorOff(game);   // null, or the leader whose floor a TRUE black-swan scandal broke today
+
     // STEP 1 — war chest. Zero receipt unless game.profile.money. Cash is
     // deducted here, once, before any contest; the engine never reads cash.
     const receipt = moneyLever.apply(game, player, moves);
@@ -117,6 +134,8 @@ function resolveTurn(game, moves) {
         profile: game.profile.name,
         contests: [],
         exits: exits,                    // step 2 — who suspended before today's voting, and where their voters went
+        event: news.event,               // step 3 — the card that fired before today's voting (null on a quiet day)
+        eventFollowUps: news.followUps,  // step 3 — scandals whose truth came out today
         playerMoves: {
             effort: effortSpent,
             emphasis: emphasisChosen,
@@ -124,6 +143,8 @@ function resolveTurn(game, moves) {
             spent: receipt.spent,        // cash it cost
             pool: receipt.pool,          // base + bought
             cashAfter: receipt.cashAfter,
+            cashFromNews: news.event     // step 3 — cash an event handed the player today (a mega-donor), before any spending; else 0
+                ? news.event.targets.filter(t => t.is_player).reduce((s, t) => s + (t.cash || 0), 0) : 0,
             any: Object.keys(effortSpent).length > 0 || emphasisChosen !== null
         }
     };
@@ -159,7 +180,7 @@ function resolveTurn(game, moves) {
 
         // The frozen engine, through the brake (a plain awardDelegates call
         // under frozen-2016; the leader floor under momentumBrake).
-        const real = brake.award(contest.delegates, live, game.cycle, dice, game.profile);
+        const real = brake.award(contest.delegates, live, game.cycle, dice, game.profile, floorOff);
         const awards = real.awards;
         processContestMomentum(live, awards);
         brake.clampBand(live, game.profile);
@@ -176,7 +197,7 @@ function resolveTurn(game, moves) {
         // discarded clone.
         const cfRng = RNG.makeRng(0);
         cfRng.setState(rngState);
-        const cfAwards = brake.award(contest.delegates, preField, game.cycle, cfRng, game.profile).awards;
+        const cfAwards = brake.award(contest.delegates, preField, game.cycle, cfRng, game.profile, floorOff).awards;
 
         // Streaks from the REAL run only (feeds next turn's dropout check).
         dropouts.noteContest(live, awards);
@@ -186,7 +207,8 @@ function resolveTurn(game, moves) {
             delegates: contest.delegates,
             awards: awards,
             effect: computeEffect(awards, cfAwards),
-            leaderFloor: real.floor          // null, or { name, lift, tries, held } — a cause that was not the player
+            leaderFloor: real.floor,         // null, or { name, lift, tries, held } — a cause that was not the player
+            floorOff: real.floorOff || null  // step 3 — the leader whose floor was off here (true black-swan scandal), or null
         });
     }
 

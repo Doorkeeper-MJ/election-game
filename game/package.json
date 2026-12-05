@@ -8,7 +8,8 @@
         "gate": "node verify-gate.js",
         "gate:broadcast": "node verify-broadcast.js",
         "gate:cluster": "node verify-cluster.js",
-        "gate:all": "node verify-gate.js && node verify-makerng.js && node verify-legibility.js && node verify-broadcast.js && node verify-cluster.js"
+        "gate:events": "node verify-events.js",
+        "gate:all": "node verify-gate.js && node verify-makerng.js && node verify-legibility.js && node verify-broadcast.js && node verify-cluster.js && node verify-events.js"
     },
     "devDependencies": {
         "esbuild": "^0.21.5"

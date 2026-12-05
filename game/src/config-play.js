@@ -79,4 +79,72 @@ module.exports = {
     //   leader zeroed 0 of 11,200 contests · 5.08 exits/season · field collapses Feb 20 → Mar 5.
     // Persistence: with a FLAT N (4) every minor quit on turn 5 together (the cliff); DROP_N 2 + cash
     // allowance staggers it Huckabee (t3) → Kasich/Christie/Paul (t4) → Rubio (t5) → Bush (t6).
+    ,
+
+    // ---- THE CLUSTER, step 3 — EVENTS (spec §2.1; MJ's rulings 2026-11-01, 2026-12-04, 2026-12-05).
+    // Live only under a profile with events: true. Cards, tags and readings live in src/events/.
+    //
+    // THE NEWS CLIMATE — bursty, not a flat coin (MJ: "randomize… emulate the real world").
+    // A two-state weather, HOT or QUIET, carried from turn to turn. The four numbers are FIT
+    // OUTPUTS (fit-firerate.js), held to ONE sourced target: 7 shocks across the 22 contest
+    // dates of 2016 (Duet Job 32 + CC's checks 2026-12-04; MJ: "Fit to 7"). Long-run density =
+    // hot·P_FIRE_HOT + quiet·P_FIRE_QUIET = 7/22 = 0.318. The SHAPE of the burstiness is a design
+    // choice — one season of record cannot fit it (see fit-firerate.js's printout) — and is MJ's.
+    EVENT_P_HOT_STAY: 0.70,        // a hot news cycle stays hot
+    EVENT_P_QUIET_TO_HOT: 0.1521,  // a quiet one turns hot   (→ hot 33.6% of turns)
+    EVENT_P_FIRE_HOT: 0.65,        // chance of a card on a hot turn
+    EVENT_P_FIRE_QUIET: 0.15,      // …and on a quiet one
+    // fit-firerate.js, 4000 seasons, 2026-12-05 — every row at density 7/22; "2016 sits at" = share of
+    // simulated seasons at or below the real season's value (back-to-back news days 2 · longest quiet 5):
+    //   flat coin            7.0 ± 2.2 a season · back-to-back mean 2.1 (2016 at 65%) · longest quiet median 6 (45%)
+    //   mild   .60 .55/.20   7.0 ± 2.4          ·              2.4 (59%)            ·                      6 (41%)
+    //   medium .70 .65/.15   7.1 ± 2.7          ·              2.9 (51%)            ·                      6 (36%)  ← chosen: the real season is the median season
+    //   strong .80 .80/.10   7.2 ± 3.8          ·              3.8 (43%)            ·                      8 (26%)  — 18% of seasons get 3 news days or fewer
+    EVENT_MAX_REDRAWS: 3,          // a card with nobody to land on goes back; try another (prototype's budget)
+
+    // THE DRAW — weighted by tier, without replacement. The prototype drew uniformly (weight 1 each).
+    // ⚠ PROVISIONAL, no source: black swans at half weight so the klaxon keeps its power (SOUND_SPEC:
+    // "the rarer the sound, the more power it keeps"); card 30 far rarer still (MJ: "very rare").
+    EVENT_TIER_WEIGHT: { minor: 1, major: 1, black_swan: 0.5 },
+    EVENT_WEIGHT_HEALTH_EXIT: 0.1,
+    EVENT_HEALTH_EXIT_MIN_AGE: 60, // ⚠ PROVISIONAL. The prototype said "over 70"; nobody in the 2016 field was (Trump 69).
+
+    // EFFECT SIZE — multipliers on the deck's polling / momentum deltas. The deck carries the
+    // PROTOTYPE'S numbers (unsourced; evidence tag "unsupported" on every card until Duet Job 35).
+    // These two are sweep outputs (sweep-events.js): how hard the news may hit before it drowns the
+    // player's levers.
+    EVENT_POLL_SCALE: 0.5,
+    EVENT_MOM_SCALE: 1.0,
+    // Set by sweep-events.js, 200 seeds, 2026-12-05. Cruz win% rows: hands-off / emphasis / effort /
+    // effort+emphasis / +money, [Trump hands-off], {Jeb max-money}. Same 200 seeds throughout.
+    //   v1 band (frozen)        18.0 / 25.5 / 36.0 / 41.0 / 41.0 [82.0] {0}
+    //   step 2 (news off)       23.5 / 34.5 / 46.0 / 51.0 / 56.0 [76.5] {0}
+    //   POLL 0.5 · MOM 0.5  →   22.0 / 34.0 / 41.5 / 51.5 / 51.0 [77.5] {0}
+    //   POLL 0.5 · MOM 1.0  →   22.5 / 35.0 / 45.0 / 50.5 / 53.0 [76.5] {0}   ← chosen: every lever inside noise of step 2
+    //   POLL 1.0 · MOM 0.5  →   19.5 / 29.5 / 41.0 / 48.5 / 48.5 [79.5] {0}
+    //   POLL 1.0 · MOM 1.0  →   20.5 / 27.5 / 43.5 / 50.0 / 46.5 [78.0] {0.5}  the prototype's sizes: emphasis −7, money −9.5 vs step 2
+    //   POLL 1.5 · MOM 1.0  →   18.0 / 31.0 / 42.5 / 46.0 / 44.5 [80.0] {0.5}
+    //   POLL 1.5 · MOM 1.5  →   21.0 / 31.0 / 43.0 / 47.0 / 44.0 [75.5] {0}
+    // FINDING: the POLLING half of a card is what crowds the player out. An event's polling move is
+    // PERMANENT and applies in every state left; the player's own push is +4 per effort point, one
+    // state, one night. At the prototype's sizes the news outweighs the campaign. Momentum decays on
+    // its own (×0.7 a contest), so its scale barely matters. Every row is at or above the v1 band;
+    // 0.5 is the row where step 3 costs the levers nothing. Job 35's sourced sizes replace this.
+    //   at the chosen scale — swan weight 0.25 / 0.5 / 1: no lever moves outside noise;
+    //   Teflon 0 / 0.8 / 1: none either (Teflon is a realism rule, not a balance lever).
+
+    // SCANDAL PROVENANCE (MJ 2026-11-01: "really true, or a dirty trick, or bad reporting").
+    // ⚠ PROVISIONAL, no source — every number in this block is CC's starting value, MJ's to rule,
+    // Job 35's to source. bad_reporting = 1 − the two below.
+    SCANDAL_P_TRUE: 0.50,
+    SCANDAL_P_DIRTY_TRICK: 0.25,
+    SCANDAL_RETURN_DIRTY_TRICK: 0.75,   // "most of the damage returns"
+    SCANDAL_RETURN_BAD_REPORTING: 0.90, // "near-full recovery"
+    SCANDAL_WHIFF_POLLING: 1,           // "a whiff on whoever it helped" — the rival nearest the target
+    SCANDAL_WHIFF_MOMENTUM: 5,
+
+    // TEFLON (MJ: "some candidates can make it through, almost unscathed"). Share of a scandal's
+    // damage absorbed = EVENT_TEFLON_MAX × authenticity × strength / 100, both from the frozen
+    // calibration pack: Trump (10 × 9) absorbs 72%, Rubio (4 × 5) 16%. ⚠ The 0.8 is PROVISIONAL.
+    EVENT_TEFLON_MAX: 0.8
 };
