@@ -110,27 +110,30 @@ BY_YEAR[2016][2] = K("possible", "As kind 2 (Pew 1992; NBC News, Michigan 2008 e
    follows in proportion. Typical, not the record: Gemini's cross-check warned that the
    famous cases are outliers (most debates move national polls under 2 points; most
    dropouts are 1-4% candidates). CC's proposal under MJ's ruling 2; the sizes build
-   tests it with the sweep. null = no card effect to aim at. */
+   tests it with the sweep. null = no card effect to aim at.
+   floor: true = THE EVIDENCE IS NIL (unsupported, or a measured zero). The ±0.5 is a DESIGN
+   floor so the card still reads on screen, not a finding (Critic, second read). Perplexity's
+   point stands: no evidence is not proof of a small effect. MJ may rule these to 0. */
 const TARGET = {
-    1:  { primary: +0.5 },               2:  { primary: -2,   secondary: +1 },
+    1:  { primary: +0.5, floor: true },  2:  { primary: -2,   secondary: +1 },
     3:  { primary: +0.5 },               4:  { primary: -0.5 },
-    5:  { primary: +0.5 },               6:  { primary: -4 },
-    7:  { primary: +0.5 },               8:  { primary: -1 },
+    5:  { primary: +0.5, floor: true },  6:  { primary: -4 },
+    7:  { primary: +0.5, floor: true },  8:  { primary: -1 },
     9:  { primary: -2 },                 10: { primary: -1.5, secondary: 0 },   // MJ ruling 3: a small loss, no rally
-    11: { primary: +4 },                 12: { primary: -3,   secondary: +0.5 },
+    11: { primary: +6 },                 12: { primary: -3,   secondary: +0.5 },
     13: { primary: +0.5 },               14: { primary: +1 },
     15: { primary: +1.5 },               16: { primary: +4,   secondary: -2 },   // with a sitting president
     17: { primary: +1 },                 18: { primary: +2,   secondary: -1 },
-    19: { primary: +0.5 },               20: { primary: 0 },
+    19: { primary: +0.5, floor: true },  20: { primary: 0 },
     21: { primary: +1.5 },               22: { primary: +0.5 },                 // the cash stays; the polls barely move
     23: { primary: +0.5 },               24: { primary: +1 },
     25: { primary: +5 },                 26: { primary: -0.5 },
-    27: { primary: -1 },                 28: { primary: -0.5 },
-    29: { primary: +0.5 },               30: null
+    27: { primary: -1 },                 28: { primary: -0.5, floor: true },
+    29: { primary: +0.5, floor: true },  30: null   // card 30 is an exit, not a polling effect: nothing to size
 };
 const TARGET_BY_YEAR = {
     2016: {                                  // an open race: no sitting president
-        2:  { primary: -0.5, secondary: 0 },
+        2:  { primary: -0.5, secondary: 0, floor: true },
         16: { primary: +1.5, secondary: -1.5 },
         18: { primary: +1,   secondary: -1 }
     }

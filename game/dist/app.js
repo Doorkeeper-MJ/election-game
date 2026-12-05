@@ -962,18 +962,18 @@
       BY_YEAR[2016][18] = K("possible", "As 2016 card 16", [-8, 9], "As 2016 card 16.");
       BY_YEAR[2016][2] = K("possible", "As kind 2 (Pew 1992; NBC News, Michigan 2008 exit poll)", [0, 0], "Open race: economy-first voters did not sort clearly by candidate (Michigan 2008).");
       var TARGET = {
-        1: { primary: 0.5 },
+        1: { primary: 0.5, floor: true },
         2: { primary: -2, secondary: 1 },
         3: { primary: 0.5 },
         4: { primary: -0.5 },
-        5: { primary: 0.5 },
+        5: { primary: 0.5, floor: true },
         6: { primary: -4 },
-        7: { primary: 0.5 },
+        7: { primary: 0.5, floor: true },
         8: { primary: -1 },
         9: { primary: -2 },
         10: { primary: -1.5, secondary: 0 },
         // MJ ruling 3: a small loss, no rally
-        11: { primary: 4 },
+        11: { primary: 6 },
         12: { primary: -3, secondary: 0.5 },
         13: { primary: 0.5 },
         14: { primary: 1 },
@@ -982,7 +982,7 @@
         // with a sitting president
         17: { primary: 1 },
         18: { primary: 2, secondary: -1 },
-        19: { primary: 0.5 },
+        19: { primary: 0.5, floor: true },
         20: { primary: 0 },
         21: { primary: 1.5 },
         22: { primary: 0.5 },
@@ -992,14 +992,15 @@
         25: { primary: 5 },
         26: { primary: -0.5 },
         27: { primary: -1 },
-        28: { primary: -0.5 },
-        29: { primary: 0.5 },
+        28: { primary: -0.5, floor: true },
+        29: { primary: 0.5, floor: true },
         30: null
+        // card 30 is an exit, not a polling effect: nothing to size
       };
       var TARGET_BY_YEAR = {
         2016: {
           // an open race: no sitting president
-          2: { primary: -0.5, secondary: 0 },
+          2: { primary: -0.5, secondary: 0, floor: true },
           16: { primary: 1.5, secondary: -1.5 },
           18: { primary: 1, secondary: -1 }
         }
