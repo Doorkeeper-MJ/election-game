@@ -68,8 +68,8 @@ const REASONS = Object.freeze({
 
 /* How 2016 reads specific cards. `resolver` re-points the generic one. */
 const READS = Object.freeze({
-    1:  { resolver: "establishment", reading: "no incumbent to point at — lands on the establishment candidate" },
-    17: { resolver: "establishment", reading: "no incumbent to point at — lands on the establishment candidate" }
+    1:  { resolver: "establishment", reading: "lands on the establishment candidate (there is no incumbent to point at)" },
+    17: { resolver: "establishment", reading: "lands on the establishment candidate (there is no incumbent to point at)" }
 });
 
 /* THE ESTABLISHMENT CANDIDATE (spec §2.1a). The spec proposed deriving

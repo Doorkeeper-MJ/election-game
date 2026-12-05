@@ -54,15 +54,65 @@ function render(lastResult, game) {
     let pushedAnywhere = false;
     let netPlayerDelta = 0;
 
+    // v2 step 3 — THE NEWS. First what the race LEARNED today about an older story
+    // (a scandal's truth comes out a turn or two after it broke), then today's card.
+    // Every card shows its year and its strength-of-evidence tag (v3 ruling 4).
+    // All copy here is DRAFT (2026-12-05) — for MJ's one copy sitting after step 3.
+    const pts = v => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
+    for (const f of (lastResult.eventFollowUps || [])) {
+        const who = lastName(f.target);
+        const head = f.type === "unravelled" ? `📰 IT WAS A DIRTY TRICK — the “${f.cardName}” story on ${who} falls apart`
+            : f.type === "corrected" ? `📰 CORRECTION — the “${f.cardName}” story on ${who} was bad reporting`
+                : `📰 THE STORY STANDS — “${f.cardName}” on ${who} is confirmed`;
+        wrap.appendChild(el("div", { class: "newsflash followup", text: head }));
+        let detail;
+        if (f.type === "confirmed") detail = "It was true. Nothing comes back.";
+        else if (!f.targetStillRunning) detail = `${who} is out of the race; the damage was done.`;
+        else detail = `${who} recovers ${pts(f.returned.polling)} polling` +
+            (f.whiff ? ` · the blame lands on ${lastName(f.whiff.name)}: ${pts(f.whiff.polling)}` : "");
+        wrap.appendChild(el("div", { class: "effect-exit", text: detail }));
+    }
+    const ev = lastResult.event;
+    if (ev) {
+        const swan = ev.tier === "black_swan";
+        wrap.appendChild(el("div", {
+            class: "newsflash" + (swan ? " swan" : ""),
+            text: `${swan ? "🚨 BLACK SWAN — " : "📰 "}${ev.headline.toUpperCase()}`
+        }));
+        // one line per candidate: a card that hits and helps the same person (Legal Trouble's
+        // "base rallies") shows the net
+        const net = [];
+        for (const t of ev.targets) {
+            if (t.exited) continue;
+            const row = net.find(n => n.name === t.name);
+            if (row) { row.polling += t.polling; row.momentum += t.momentum; row.cash += t.cash || 0; }
+            else net.push({ name: t.name, polling: t.polling, momentum: t.momentum, cash: t.cash || 0 });
+        }
+        const moved = net.filter(t => t.polling !== 0 || t.momentum !== 0 || t.cash !== 0)
+            .sort((a, b) => Math.abs(b.polling) - Math.abs(a.polling)).slice(0, 4)
+            .map(t => `${lastName(t.name)} ${pts(t.polling)}` + (t.cash ? ` · +${t.cash} cash` : ""));
+        const more = net.length > 4 ? " · …" : "";
+        const lines = [`${ev.description}.` + (ev.reading ? ` In 2016 this ${ev.reading}.` : "")];
+        if (moved.length) lines.push(`Polling: ${moved.join(" · ")}${more}`);
+        const shrug = ev.is_scandal ? ev.targets.find(t => t.role === "primary" && t.teflon >= 0.5) : null;
+        if (ev.is_scandal) lines.push("Nobody knows yet whether it is true." + (shrug ? ` ${lastName(shrug.name)} shrugs most of it off.` : ""));
+        wrap.appendChild(el("div", { class: "effect-exit news-detail", text: lines.join(" ") }));
+        const e = ev.evidence || { strength: "unsupported" };
+        wrap.appendChild(el("div", {
+            class: "evidence-tag ev-" + e.strength,
+            text: `${ev.cycle} deck · evidence that this kind of event moves a race: ${e.strength.toUpperCase()}` +
+                (e.strength === "unsupported" ? " (not yet checked)" : "") + (e.source ? ` — ${e.source}` : "")
+        }));
+    }
+
     // v2 step 2 — the newsroom headline: who suspended before today's voting,
     // whom he endorsed, where his voters went. Copy DRAFT (2026-11-01), MJ's pass pending.
     for (const x of (lastResult.exits || [])) {
         const who = lastName(x.name);
         wrap.appendChild(el("div", {
             class: "newsflash",
-            text: x.endorsed
-                ? `📰 ${who.toUpperCase()} SUSPENDS CAMPAIGN — endorses ${lastName(x.endorsed)}`
-                : `📰 ${who.toUpperCase()} SUSPENDS CAMPAIGN`
+            text: (x.reason === "health" ? `📰 ${who.toUpperCase()} WITHDRAWS ON DOCTORS' ORDERS` : `📰 ${who.toUpperCase()} SUSPENDS CAMPAIGN`) +
+                (x.endorsed ? ` — endorses ${lastName(x.endorsed)}` : "")
         }));
         const flows = x.flows.slice(0, 4).map(f => `${lastName(f.name)} +${f.amount.toFixed(1)}`).join(" · ");
         wrap.appendChild(el("div", {

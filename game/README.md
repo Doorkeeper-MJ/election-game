@@ -25,6 +25,8 @@ First launch opens a **Quick Start** overlay covering what you control; re-open 
 
 Clinch 1,237 delegates or lead when the calendar runs out.
 
+**The news** *(v2, step 3 — DRAFT copy)*. Before a day's voting, news may break: a jobs report, a foreign crisis, an endorsement, a scandal. It comes in bursts — a hot news cycle tends to stay hot — and over a season it averages about seven news days in twenty-two, the density of the real 2016 race. News is something that happened to the race, so its effect stays; it can land on you as easily as on anyone. A scandal may be true, a dirty trick, or bad reporting, and nobody knows which on the night it breaks: the truth comes out a turn or two later, and a false story gives most of its damage back. Some candidates shrug a scandal off — the more authentic and the stronger, the less it sticks. Every news card shows its year and how strong the evidence is that this kind of event really moves a race: *clear*, *probable*, *possible*, or *unsupported* (not yet checked). Today every card says *unsupported*; the tags are filled in as each one is sourced.
+
 **The field collapses** *(v2, step 2)*. A rival who stays below the viability line for long enough suspends his campaign before the day's voting — a richer campaign holds out longer — and the newsroom announces whom he endorsed. His voters move: a share follows the endorsement (to his nearest surviving rival on the issues — which can be you), the rest spreads across the survivors by standing, closeness and momentum. The suspended campaign keeps the delegates it won. You never drop out; the delegate leader never does either.
 
 ## The broadcast (optional AI feature)
@@ -64,7 +66,9 @@ To turn the broadcast on, click **Add key** in the broadcast panel and paste an 
 
 **Your effect is measured, not estimated.** Every turn, after the real contests resolve, the game silently re-runs the same contests through the same engine with your moves removed — same seed, same dice — and diffs the two. The gold readout is that diff. Two properties are machine-gated: doing nothing measures exactly zero, and the measurement never disturbs the live game.
 
-**The field collapses** *(v2)*. Campaigns that stay below the viability line suspend before a day's voting — a richer campaign holds out longer — endorse their nearest surviving rival on the issues, and their voters move: a share follows the endorsement, the rest spreads by standing, closeness and momentum, every point conserved. The delegate leader is never shut out of a state he is contesting by momentum alone; only an event can do that (v2 step 3).
+**The field collapses** *(v2)*. Campaigns that stay below the viability line suspend before a day's voting — a richer campaign holds out longer — endorse their nearest surviving rival on the issues, and their voters move: a share follows the endorsement, the rest spreads by standing, closeness and momentum, every point conserved. The delegate leader is never shut out of a state he is contesting by momentum alone; only an event can do that — a true, black-swan scandal on the leader himself (v2 step 3).
+
+**The news** *(v2)*. Before a day's voting, news may break: a jobs report, a foreign crisis, an endorsement, a scandal. It comes in bursts — a hot news cycle tends to stay hot — and over a season it averages about seven news days in twenty-two, the density of the real 2016 race. News is something that happened to the race, so its effect stays; it can land on you as easily as on anyone. A scandal may be true, a dirty trick, or bad reporting, and nobody knows which on the night it breaks: the truth comes out a turn or two later, and a false story gives most of its damage back. Some candidates shrug a scandal off — the more authentic and the stronger, the less it sticks. Every news card shows its year and how strong the evidence is that this kind of event really moves a race: *clear*, *probable*, *possible*, or *unsupported* (not yet checked). Today every card says *unsupported*; the tags are filled in as each one is sourced.
 
 **The voices are constrained.** All three broadcast voices read a single shared fact sheet built from live game state plus those measured effects. They cannot cite a number the game didn't produce — no path exists for one to reach them — and their prompts are machine-checked to forbid inventing the things this game doesn't model: fundraising, donors, ads, debates, scandals; money only as the war chest the fact sheet carries; endorsements only as a suspended campaign's exit endorsement. The advisor is written to be the loyal inside read; the commentator is usually sharper but not an oracle — each turn he is deterministically set to a *measured* or *bold* stance, and learning when to trust him is part of the game.
 
@@ -91,7 +95,7 @@ Append `?profile=frozen-2016` to pin a game to the **frozen** rules profile (eve
 npm run gate            # Gate A — digit-for-digit engine identity
 npm run gate:broadcast  # Gate C — broadcast context fidelity + prompt guardrails
 npm run gate:cluster    # Gate D — rules profiles + split dice (v2 step 0) + war chest guards (step 1) + dropouts & momentum brake (step 2)
-npm run gate:all        # all five gates
+npm run gate:all        # all six gates
 ```
 
 - **Gate A** — a no-move playthrough must equal `runPrimary` exactly at the same seed, and the play-layer RNG must be byte-identical to the frozen canonical one.

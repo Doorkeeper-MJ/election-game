@@ -152,6 +152,11 @@ for (const [name, text] of Object.entries({ ANNOUNCER: PROMPTS.ANNOUNCER, ADVISO
     if (text.indexOf("campaign_suspensions") === -1 || text.indexOf("ONLY kind of endorsement") === -1) {
         guardOk = false; fails.push(name + " missing the campaign_suspensions rule");
     }
+    // v2 step 3: news exists for the voices only through news_event; debates stay locked.
+    if (text.indexOf("news_event") === -1 || text.indexOf("ONLY news in this game") === -1 || text.indexOf("nobody knows yet whether it is true") === -1) {
+        guardOk = false; fails.push(name + " missing the news_event rule");
+    }
+    if (text.indexOf("NO debates") === -1) { guardOk = false; fails.push(name + " no longer forbids debates outright (held for step 5)"); }
     for (const f of FORBIDDEN) {
         if (text.toLowerCase().indexOf(f) === -1) { guardOk = false; fails.push(name + " does not forbid: " + f); }
     }
@@ -219,6 +224,42 @@ check(exitsSeen > 0 && suspOk, "v2-2016 campaign_suspensions / field status in c
 console.log("SUSPENSION FIELDS — absent under frozen-2016, exact under v2-2016:");
 console.log(`  v2-2016 Cruz hands-off: ${exitsSeen} exits · every exit, endorsement, flow sum and standings flag tracked: ${suspOk}`);
 console.log(exitsSeen > 0 && suspOk ? "  PASS — the voices see a suspension only when one happened, and then exactly." : "  FAIL");
+console.log("");
+
+// ---- PART 4d: news fields (v2 step 3) — absent under frozen-2016, exact under v2-2016, truth never early ----
+check(!snapshots.some(s => s.this_turn_result && (s.this_turn_result.news_event || s.this_turn_result.news_follow_ups)), "frozen-2016 context leaked a news field");
+let newsSeen = 0, followSeen = 0, newsOk = true, truthLeaks = 0, healthSeen = 0;
+for (let i = 0; i < 40; i++) {
+    const gn = newGame("R16-2", 20170000 + i, "v2-2016");
+    while (gn.turnIndex < gn.turns.length) {
+        const res = resolveTurn(gn, null);
+        const tr = context.build(gn, res).this_turn_result;
+        if (!!res.event !== !!tr.news_event) newsOk = false;
+        if (res.event) {
+            newsSeen++;
+            const ne = tr.news_event, ev = res.event;
+            if (ne.headline !== ev.name || ne.tier !== ev.tier || ne.deck_year !== ev.cycle
+                || ne.strength_of_evidence_that_this_kind_of_event_moves_a_race !== ev.evidence.strength
+                || ne.effects.length !== ev.targets.filter(t => !t.exited).length) newsOk = false;
+            for (const t of ev.targets.filter(t => !t.exited)) {
+                const row = ne.effects.find(e => e.name === t.name && Math.abs(e.polling_points - t.polling) < 0.006);
+                if (!row) newsOk = false;
+            }
+            // the truth of a scandal is on nothing the voices read the day it breaks
+            const text = JSON.stringify(ne).toLowerCase();
+            if (ev.is_scandal && (text.indexOf("the story was true") !== -1 || text.indexOf("it was a dirty trick") !== -1 || text.indexOf("provenance") !== -1)) truthLeaks++;
+            if (ev.is_scandal && !ne.scandal_truth) newsOk = false;
+            if (ev.forced_exit) { healthSeen++; if (!(tr.campaign_suspensions || []).some(c => c.candidate === ev.forced_exit && c.withdrew_for_health_reasons)) newsOk = false; }
+        }
+        const fu = tr.news_follow_ups || [];
+        if (fu.length !== res.eventFollowUps.length) newsOk = false;
+        followSeen += fu.length;
+    }
+}
+check(newsSeen > 0 && followSeen > 0 && newsOk && truthLeaks === 0, `news fields in context do not track the events exactly (ok ${newsOk}, truth leaks ${truthLeaks})`);
+console.log("NEWS FIELDS — absent under frozen-2016, exact under v2-2016, a scandal's truth never early:");
+console.log(`  v2-2016, 40 seasons: ${newsSeen} news events · ${followSeen} follow-ups · health withdrawals ${healthSeen} · tracked exactly: ${newsOk} · truth leaked early: ${truthLeaks}`);
+console.log(newsSeen > 0 && followSeen > 0 && newsOk && truthLeaks === 0 ? "  PASS — the voices see news only when it happened, exactly as the newsroom shows it, and learn a scandal's truth when the race does." : "  FAIL");
 console.log("");
 
 // ---- PART 5: truncation surfacing ----

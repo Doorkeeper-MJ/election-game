@@ -90,7 +90,7 @@ Ordered by cost-to-build ascending, same convention as the July 27 batch.
 
 ## 3. Momentum runaway — the leader can be floored out of his own contest — **CHEAPEST OF THE THREE**
 
-> ✅ **BUILT — v2 step 2, 2026-11-01** (`game/src/cluster/momentumBrake.js`, live under `v2-2016` only; `frozen-2016` still reproduces the bug by design, and Gate D check 7 asserts that it does). MJ's ruling: **never zero from momentum alone**; the one exception is an **event** — *"a 'bad news' pop-up, scandal or something that changes the scenery."* ⚠️ **STEP 3 OWES THIS:** the leader floor is unconditional today; when the event deck lands, a scandal-class (black-swan) card must be allowed to override the floor for that turn's contests. Record it in the step-3 brief so it is not forgotten. The write-up below is kept as the characterization of the bug.
+> ✅ **BUILT — v2 step 2, 2026-11-01** (`game/src/cluster/momentumBrake.js`, live under `v2-2016` only; `frozen-2016` still reproduces the bug by design, and Gate D check 7 asserts that it does). MJ's ruling: **never zero from momentum alone**; the one exception is an **event** — *"a 'bad news' pop-up, scandal or something that changes the scenery."* ✅ **PAID by step 3, 2026-12-05** (a TRUE black-swan scandal on the delegate leader switches his floor off for that turn — `events.floorOff` → `momentumBrake.award`; Gate E check 13). Historical note: ⚠️ **STEP 3 OWES THIS:** the leader floor is unconditional today; when the event deck lands, a scandal-class (black-swan) card must be allowed to override the floor for that turn's contests. Record it in the step-3 brief so it is not forgotten. The write-up below is kept as the characterization of the bug.
 
 `MOM_UPSET_GAIN: 72` and `MOM_LEADER_BLEED: 50` (`model/config.js`) are two to three orders of magnitude larger than the steady-state momentum of a candidate who is neither winning nor leading (−0.33). A challenger who starts winning as a non-leader converges on **+240**; the leader who keeps losing converges on **−166.67**. At `W_MOMENTUM: 0.15` those become **+36** and **−25** on a composite score whose entire non-momentum spread is only ~6 to ~22.
 
@@ -133,6 +133,8 @@ Implementation surfaces: new `engine/vpPick.js`, hook into `convention.js` post-
 Originally Step 15.6 in the v1 plan. Deferred 2026-05-22 — v1 shippable without it.
 
 ## Random events / Black Swan deck
+
+> ✅ **BUILT — v2 step 3, 2026-12-05** (`game/src/events/`, live under `v2-2016` only; Gate E). The master deck holds all 30 kinds, nothing cut; each cycle selects its hand; every card carries a year tag and a strength-of-evidence tag (all `unsupported` until Duet Job 35 fills `game/src/events/evidence.js`). Sound Tiers 3–4 woke with it. Still banked: the dated "2016 as it happened" deck (needs each event verified), the five missing collective-outer cards the spec's §5.1 mapping named (calendar compression, a mid-season rule change, media consolidation, a debate-schedule fight, a state moving its primary), and debates (cards 11, 12 — step 5). The write-up below is kept as the record of why it was parked.
 
 **The largest missing subsystem in the v1 play layer, and a hard dependency for two already-designed features.** `model/engine.js:106` is explicit — *"contests only (no actions/events/dropouts)"* — and nothing in `game/` draws, fires, or resolves an event. The only match for "event" anywhere in `game/src/` is the `FACTS_RULE` in `broadcast/prompts.js` that forbids the three voices from inventing one.
 

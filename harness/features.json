@@ -14,10 +14,10 @@
     { "id": "F09", "status": "passing", "what": "turnLoop wiring under profile.events; frozen-2016 byte-identical (Gate A: Trump 1327 / Cruz 978 / Carson 150 / Rubio 16); counterfactual stays honest (no-move season measures zero)" },
     { "id": "F10", "status": "passing", "what": "Gate E (verify-events.js) written and green; joins gate:all; the five existing gates stay green with their ledgers extended for events" },
     { "id": "F11", "status": "passing", "what": "200-seed sweep (sweep-events.js): lever bands vs the v1 band and vs step 2; event knobs set from the sweep, not by feel" },
-    { "id": "F12", "status": "failing", "what": "Newsroom UI: event newsflash with cycle + evidence tag shown, follow-up lines (story unravels / correction / story stands), cash and exit effects" },
-    { "id": "F13", "status": "failing", "what": "Sound Tier 4 (klaxon) fires on a black-swan card only; Tier 3 (sting) on a major card; no stacking" },
-    { "id": "F14", "status": "failing", "what": "Voices: context carries news_event only under an events profile; prompts allow citing it and nothing else; debates stay locked; Gate C extended and green" },
-    { "id": "F15", "status": "failing", "what": "Browser check: a seeded v2-2016 season plays to the end with events firing and zero console errors; bundle rebuilt" },
-    { "id": "F16", "status": "failing", "what": "Docs and filing: PROJECT_STATUS handoff, FUTURE_FEATURES, rules/README draft copy, vault filing line, session log, committed and NOT pushed" }
+    { "id": "F12", "status": "passing", "what": "Newsroom UI: event newsflash with cycle + evidence tag shown, follow-up lines (story unravels / correction / story stands), cash and exit effects" },
+    { "id": "F13", "status": "passing", "what": "Sound Tier 4 (klaxon) fires on a black-swan card only; Tier 3 (sting) on a major card; no stacking", "note": "passing on code path and a muted browser season only — NOT heard by ear; MJ's listen is the real test" },
+    { "id": "F14", "status": "passing", "what": "Voices: context carries news_event only under an events profile; prompts allow citing it and nothing else; debates stay locked; Gate C extended and green" },
+    { "id": "F15", "status": "passing", "what": "Browser check: a seeded v2-2016 season plays to the end with events firing and zero console errors; bundle rebuilt" },
+    { "id": "F16", "status": "passing", "what": "Docs and filing: PROJECT_STATUS handoff, FUTURE_FEATURES, rules/README draft copy, vault filing line, session log, committed and NOT pushed" }
   ]
 }

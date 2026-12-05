@@ -36,6 +36,11 @@ function build(game, lastResult) {
     // v2 step 2: likewise, campaign suspensions exist for the voices ONLY when the
     // profile has dropouts. Under frozen-2016 no suspension field is emitted at all.
     const dropoutsOn = !!(game.profile && game.profile.dropouts);
+    // v2 step 3: and news events exist for the voices ONLY under an events profile.
+    // The voices get exactly what the newsroom panel shows — never a scandal's
+    // hidden truth before the turn the race learns it.
+    const eventsOn = !!(game.profile && game.profile.events);
+    const r1 = x => Math.round(x * 100) / 100;
 
     // ---- standings (sorted, real) ----
     const sorted = game.field.slice().sort((a, b) => b.delegates - a.delegates);
@@ -125,8 +130,40 @@ function build(game, lastResult) {
                 candidate: x.name,
                 suspended_before_todays_contests: true,
                 delegates_kept: x.delegatesKept,
+                ...(x.reason === "health" ? { withdrew_for_health_reasons: true } : {}),
                 endorsed: x.endorsed,                       // null = no endorsement
                 polling_redistributed_to: x.flows.map(f => ({ name: f.name, polling_points: f.amount }))
+            }));
+        }
+        // step 3 — today's news card, and older stories whose truth came out today.
+        if (eventsOn && lastResult.event) {
+            const ev = lastResult.event;
+            thisTurn.news_event = {
+                headline: ev.name,
+                what_happened: ev.description,
+                category: ev.category,
+                tier: ev.tier,                                   // minor | major | black_swan
+                deck_year: ev.cycle,
+                strength_of_evidence_that_this_kind_of_event_moves_a_race: ev.evidence.strength,
+                evidence_source: ev.evidence.source,             // null = not yet checked
+                happened_before_todays_contests: true,
+                is_scandal: ev.is_scandal,
+                ...(ev.is_scandal ? { scandal_truth: "not yet known — it may be true, a dirty trick, or bad reporting" } : {}),
+                ...(ev.forced_exit ? { forced_withdrawal: ev.forced_exit } : {}),
+                effects: ev.targets.filter(t => !t.exited).map(t => ({
+                    name: t.name, is_player: t.is_player,
+                    polling_points: r1(t.polling), momentum: r1(t.momentum),
+                    ...(t.cash ? { campaign_cash: t.cash } : {})
+                }))
+            };
+        }
+        if (eventsOn && lastResult.eventFollowUps && lastResult.eventFollowUps.length) {
+            thisTurn.news_follow_ups = lastResult.eventFollowUps.map(f => ({
+                story: f.cardName,
+                about: f.target,
+                what_the_race_learned: f.type === "confirmed" ? "the story was true" : (f.type === "unravelled" ? "it was a dirty trick" : "it was bad reporting, now corrected"),
+                polling_points_returned: r1(f.returned.polling),
+                ...(f.whiff ? { blame_fell_on: f.whiff.name, blame_cost_polling_points: r1(f.whiff.polling) } : {})
             }));
         }
     }

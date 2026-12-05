@@ -64,7 +64,7 @@ Three AI voices call the race: a play-by-play announcer, the player's own campai
 
 **All three read one shared factual context object** (`game/src/broadcast/context.js`), assembled from live game state plus the legibility counterfactuals. The voices differ in vantage, temperament, and what they are asked to notice — they do not differ in what they know. A voice cannot cite a number the game did not produce, because **no path exists by which a number reaches a prompt except through that one object.** This is a structural property, not a prompt instruction: there is nothing to disobey.
 
-Prompt-level discipline is enforced separately and adversarially. A gate asserts that all three system prompts carry the no-fabrication rule *and* explicitly forbid the systems this game does not model — money, fundraising, ad spending, endorsements, debates, scandals. Nothing but that check stops a model from inventing a campaign budget, so it is a gate rather than a comment.
+Prompt-level discipline is enforced separately and adversarially. A gate asserts that all three system prompts carry the no-fabrication rule *and* explicitly forbid the systems this game does not model — fundraising, ad spending, debates, and any money, endorsement or scandal the fact sheet does not itself carry (the war chest, an exit endorsement, a news card). Nothing but that check stops a model from inventing a campaign budget, so it is a gate rather than a comment.
 
 The advisor is *designed* to be conventional and to carry an insider blind spot; the outside commentator is usually sharper but is not an oracle. A per-turn `vantage` flag puts the commentator in `measured` or `bold` mode — same facts, different projection distance — as a deterministic function of `(seed, turn)`, so a re-render can never re-roll it. Deciding which voice to trust on a given turn is intended to be a real skill.
 
@@ -88,7 +88,7 @@ The standing rule now lives in the `VOICES` table: **changing a voice's model re
 
 ### The gates
 
-Five suites, all re-runnable, all exiting non-zero on drift. `npm run gate:all`.
+Six suites (the sixth, Gate E, covers the v2 event deck), all re-runnable, all exiting non-zero on drift. `npm run gate:all`.
 
 | Gate | Asserts |
 |---|---|

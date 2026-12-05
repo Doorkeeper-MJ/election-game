@@ -8,6 +8,57 @@
 
 ---
 
+# ▶ SESSION HANDOFF — 2026-12-05 (v2 step 3 built: the events system, built for v3)
+
+**Fresh session: start here.** Steps 0–2 (below) and the v1 close-out (further below) are still true; this block is what changed since. **Committed, NOT pushed — MJ ratifies first, as with step 2.**
+
+## v2 STEP 3 — THE NEWS — ✅ BUILT, ALL SIX GATES GREEN 2026-12-05
+
+**Governing:** the vault spec's **STEP 3 RULINGS** block (MJ, 2026-11-01, five rulings) + **STEP-3 INPUTS VERIFIED** (Duet Job 32, 2026-12-04; MJ: "Fit to 7") + the v3 plan's **ruling 4** (2026-12-05: step 3 goes first, built for v3 — a year tag and a strength-of-evidence tag on every card from the start). Built on Fable 5.2 under the `/harness` skill (`harness/features.json`, `harness/progress.md`). **Steps 4–6 remain NOT approved.**
+
+**What was built — all in the play layer, `model/` untouched, live only under `events: true`:**
+- **`game/src/events/masterDeck.js` — THE MASTER DECK.** All 30 prototype kinds, ids unchanged, **nothing cut**. A kind is cycle-agnostic (year tag `"any"`); it says what it does and what it `needs` (an incumbent, a second party, a mechanic). `buildHand(pack)` is how a cycle SELECTS: each card lands in the hand (stamped with the cycle's **year tag** and its **evidence tag**) or in `ineligible` with a reason. `DATED` is the empty slot for dated historical cards ("2016 as it happened" — banked by MJ until verified event by event).
+- **`game/src/events/evidence.js` — ▶ THE SLOT DUET JOB 35 FILLS.** `BY_KIND[1..30]`, every tag `unsupported` today; `BY_YEAR[year]` for per-cycle overrides. Vocabulary `clear / probable / possible / unsupported`. **A tag above `unsupported` without a `source` and a `checked` is refused by Gate E.** Record also holds `effect` (the sourced size) and `note`. Nothing else changes when Job 35 lands — except that the engine's effect sizes (below) should then be set from it.
+- **`game/src/events/pack-2016.js` — what 2016 GOP brings.** Ages (Bush 62; `model/` has no age field and is not edited) · capabilities (2016 does **not** draw 5 — no progressive lane; 11, 12 — debates held for step 5; 24 — needs a Democrat; 25 — exit-and-endorse is native since step 2) · **lanes**: the prototype's one-number "ideology" cards re-read as a predicate on ONE existing issue axis (hawks = Foreign Policy 7+, doves ≤ 4, protectionists = Trade 7+, jobs-and-prices = Economy 6+, "moderates" → outsiders = Establishment axis 7+) · cards 1 and 17 → **the establishment candidate** = lowest on the pack's own Establishment axis (**deviation from spec §2.1a**, which proposed deriving it from strength/authenticity/name-rec — the datum already exists, so no derived field was invented) · the **Job 32 shock calendar** (7 counted + 2 same-day), which the fire rate is fitted to and which is NOT a deck.
+- **`game/src/events/events.js` — the engine.** Runs at the top of a turn, after dropouts, before the war chest and every contest; every draw from `game.dice.event(turnIndex)`. (1) **News climate**: a two-state hot/quiet weather carried turn to turn — bursty; the first two draws of every turn are always climate then fire-roll, so WHEN news breaks is a pure function of the seed, whatever the player does. (2) Scandals that have come due resolve. (3) One card, weighted by tier, without replacement; a card with nobody to land on goes back. (4) Effects are **persistent** on the live field (polling, momentum, cash). **The player is hit at the same odds as everyone.**
+- **Scandal provenance + Teflon (MJ's ruling).** A scandal (cards 6, 8, 9, 10) draws a hidden truth: `true` / `dirty_trick` / `bad_reporting`. The hit lands that night. 1–2 turns later the race learns it (`result.eventFollowUps`): true → nothing returns; dirty trick → 75% returns and the rival nearest the target takes a whiff; bad reporting → 90% returns next turn. **Nothing the newsroom or the voices read carries the truth before then.** Teflon: scandal damage × (1 − 0.8 × authenticity × strength / 100) — Trump absorbs 72%, Rubio 16%; a transform of the frozen calibration pack, no new rating.
+- **Card 30** — black-swan, weight 0.1 (3% of seasons), never the player, never the delegate leader, aged 60+; exits through the new `dropouts.forceExit` (same three-part redistribution, reason `"health"`).
+- **The leader-floor override (owed since step 2 — now paid).** `momentumBrake.award(…, floorOffName)`: a **TRUE, black-swan-tier scandal on the delegate leader** switches his floor off for that turn's contests, in the real run and the counterfactual alike. Nothing weaker does. If the lead changes hands mid-turn the new leader is floored as usual.
+- **`turnLoop.js`** — `result.event`, `result.eventFollowUps`, `contests[].floorOff`, `playerMoves.cashFromNews` (a mega-donor can hand the player cash). **`profiles.js`** gained `v2-2016-noevents` (dev/sweep only — the step-2 world, for same-seed comparison).
+- **UI** — `resultsPanel.js`: 📰 / 🚨 BLACK SWAN newsflash, what moved, "Nobody knows yet whether it is true", the follow-up lines, and **the year + evidence tag on every card** ("2016 deck · evidence … UNSUPPORTED (not yet checked)"). **All copy DRAFT** — joins MJ's one copy sitting. `sound.js`: **Tier 4 klaxon** (black-swan card ONLY — one call site) and **Tier 3 sting** (major card, or a scandal's truth coming out); one sound per batch, highest wins. **MJ has not heard them.**
+- **Voices / Gate C** — `context.js` emits `news_event` / `news_follow_ups` only under an events profile, exactly what the panel shows; `prompts.js` FACTS_RULE gained the news rule (the ONLY news; an endorsement or scandal exists only when `news_event` names it; a scandal's truth is unknown until told) and the announcer leads with a black swan. **Debates stay forbidden outright** (Gate C now asserts `NO debates`). PART 4d: no news field under frozen; exact under v2; truth never early.
+
+**Knobs (all in `config-play.js`, each labeled sourced / fit output / sweep output / ⚠ PROVISIONAL):**
+- **Fire rate — fitted.** `fit-firerate.js`: every candidate climate held at density 7/22. Chosen "medium" (stay 0.70 · quiet→hot 0.1521 · fire 0.65 hot / 0.15 quiet): the real 2016 season is the median simulated season on back-to-back news days. **Honest limit: one season cannot fit the SHAPE** — 2016 at turn level is consistent with anything from a flat coin to strongly bursty. Density is sourced; shape is MJ's.
+- **Effect size — swept.** `EVENT_POLL_SCALE 0.5`, `EVENT_MOM_SCALE 1.0`. **Finding: the polling half of a card is what crowds the player out** — it is permanent and applies in every state left, where the player's push is +4 per point, one state, one night. At the prototype's full sizes emphasis fell 7 points and money 9.5 against step 2.
+- **⚠ PROVISIONAL, no source (CC's starting values, MJ's to rule, Job 35's to source):** provenance odds 50 / 25 / 25 · returns 75% / 90% · whiff −1 polling −5 momentum · Teflon max 0.8 · black-swan draw weight 0.5 · card-30 weight 0.1 and age floor 60.
+
+**200-seed acceptance (`node sweep-events.js 200`; saved in `harness/sweep-events-200.txt`) — Cruz win %, same seeds:**
+
+| | v1 band (frozen) | step 2 | **step 3** |
+|---|---|---|---|
+| hands-off | 18.0 | 23.5 | **22.5** |
+| emphasis-only | 25.5 | 34.5 | **35.0** |
+| effort-only | 36.0 | 46.0 | **45.0** |
+| effort + emphasis | 41.0 | 51.0 | **50.5** |
+| + money | 41.0 | 56.0 | **53.0** |
+| Trump hands-off | 82.0 | 76.5 | **76.5** |
+| Jeb, everything | 0 | 0 | **0** |
+
+Every lever at or above the v1 band and inside noise (±3.5 at 200 seeds) of step 2. Instruments: 7.16 events/season (target 7.00) · a black swan in 48% of seasons · health withdrawal 3% · scandals 201 (true 75 / trick 53 / bad reporting 59) · mean scandal hit Rubio −1.76 vs Trump −0.53 (Teflon) · leader zeroed by momentum 0 of 11,200 · exits 5.08/season (unchanged).
+
+**Gates — six now.** `npm run gate:all` = Gate A · makeRng · Legibility · Broadcast · Gate D · **Gate E (`verify-events.js`, `npm run gate:events`, 14 checks)**. Gate A unchanged: **Trump 1327 / Cruz 978 / Carson 150 / Rubio 16**; `frozen-2016` byte-identical; `model/` no diff. **Existing gates had their LEDGERS extended, not loosened:** Gate D check 4 is now *start + every recorded news move = end*; check 7 counts a floor broken by a true black-swan scandal apart (still 0 by momentum); both cash trails add a donor's cash. Gate E was mutation-tested once (override stubbed → check 13 fails).
+
+**Browser-verified** over a local static server, seeds 20160000 and 20160006: full 22-turn season, 11 events, newsflash + evidence tag + a correction + a dirty-trick unravel rendered, zero console errors. **Not verified: the two new sounds by ear; a keyed run of the voices with news in the JSON.**
+
+**MJ's open choices (each with CC's recommendation) are listed in the vault spec's STEP 3 BUILT block.** In short: burst shape · effect scale · the provisional scandal numbers · who takes the whiff when the "gainer" is the player · the 2016 readings of the lane cards · card 30's leader exemption and age floor · how Job 32's confirmed/partly map onto the evidence scale · the Tier-3 trigger.
+
+**Owed forward:** Job 35 fills `evidence.js` (and then the effect sizes) · step 4: opponents spend cash, persistence-by-character, who-endorses-whom · step 5: debates (cards 11, 12 wake; Gate C's `NO debates` lifts in the same pass) · the dated 2016 deck (banked) · the one copy sitting (step 1 + step 2 + step 3 drafts).
+
+**Next, on MJ's word only: ratify step 3 (then push), then step 4 — opponent profiles (§2.4).**
+
+---
+
 # ▶ SESSION HANDOFF — 2026-11-01 (v2 step 2 built: dropouts + redistribution + momentum brake)
 
 **Fresh session: start here.** Steps 0 and 1 (below) and the v1 close-out (further below) are still true; this block is what changed since.
@@ -111,7 +162,7 @@
 
 Separate small item, schedulable anytime: **MJ's copy pass** over the README "How the simulation works" / `rules.html` content — the only player-facing copy without a pass; modal and tooltip copy are FINAL.
 
-- **After building:** `cd game && npm run build`, then `npm run gate:all` (all **five** must stay green — Gate D `gate:cluster` joined the suite 2026-09-22), then commit — including the rebuilt `game/dist/app.js`. `?seed=NNNNNNNN` on the URL locks the seed for repeatable checks; `?profile=frozen-2016` pins a browser game to the Gate A world.
+- **After building:** `cd game && npm run build`, then `npm run gate:all` (all **six** must stay green — Gate D `gate:cluster` joined 2026-09-22, Gate E `gate:events` 2026-12-05), then commit — including the rebuilt `game/dist/app.js`. `?seed=NNNNNNNN` on the URL locks the seed for repeatable checks; `?profile=frozen-2016` pins a browser game to the Gate A world.
 
 ## Things a fresh session would otherwise rediscover the hard way
 

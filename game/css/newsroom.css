@@ -130,6 +130,15 @@ body {
 .effect-exit {
     margin: 0 0 10px 11px; font-size: 12px; color: var(--muted);
 }
+/* v2 step 3 — the news */
+.newsflash.swan { color: #ff8a7a; border-left-color: #ff5a44; background: rgba(255, 90, 68, 0.10); }
+.newsflash.followup { color: #cfd6e4; border-left-color: #8f9bb3; background: rgba(143, 155, 179, 0.08); }
+.news-detail { margin-bottom: 3px; }
+.evidence-tag {
+    margin: 0 0 10px 11px; font-size: 11px; letter-spacing: 0.4px; color: var(--muted);
+}
+.evidence-tag.ev-clear, .evidence-tag.ev-probable { color: #9fd49f; }
+.evidence-tag.ev-possible { color: #d8c58a; }
 .effect-floor {
     margin: 2px 0 6px 14px; font-size: 12px; color: var(--muted); font-style: italic;
 }

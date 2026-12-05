@@ -1,10 +1,11 @@
 /* ============================================================
    sound.js — v1 sound layer per game/SOUND_SPEC.md.
    Tiers 1 (tick), 2 (chime), 5a (fanfare), 5b (somber) + the
-   Poll-Close Drumroll. Tiers 3/4 are PARKED TO v2 — no cue for
-   them exists in this file, deliberately: the spec forbids any
-   other trigger from ever using the Tier 4 sound, and the
-   cleanest guarantee of "no Tier 4 path exists" is absence.
+   Poll-Close Drumroll. Tiers 3 (sting) and 4 (klaxon) WOKE with
+   the event deck (v2 step 3, 2026-12-05): the klaxon has exactly
+   ONE call site — a black-swan card in turnSounds — because the
+   spec forbids any other trigger from ever using that sound. A
+   game with no events (frozen-2016) can never reach either.
 
    All cues are WebAudio-SYNTHESIZED — no audio files, no fetch,
    no CDN, no licenses. Works unkeyed and from file:// by
@@ -108,6 +109,25 @@ var cues = {
         tone(170, 55, "sine", t + DRUMROLL_S - 0.15, 0.16, 0.35); // the "projection lands" thump
     },
 
+    // Tier 3 — STING (v2 step 3): 3-note dramatic hit, ~1.5s — "look up NOW".
+    // Fires on a MAJOR news card, or when a scandal's truth comes out.
+    sting: function (t) {
+        tone(392, null, "sawtooth", t, 0.22, 0.14);
+        tone(466, null, "sawtooth", t + 0.16, 0.22, 0.14);
+        tone(622, null, "sawtooth", t + 0.32, 1.1, 0.16, 0.02);
+        tone(311, null, "triangle", t + 0.32, 1.1, 0.10, 0.02);
+    },
+
+    // Tier 4 — KLAXON (v2 step 3): low alarm swell + pulse, ~2.5s — stomach-drop.
+    // BLACK SWAN cards ONLY. No other trigger may ever use this sound (SOUND_SPEC).
+    klaxon: function (t) {
+        tone(70, 110, "sawtooth", t, 2.4, 0.16, 0.5);
+        for (var k = 0; k < 4; k++) {
+            tone(233, 196, "square", t + 0.25 + k * 0.52, 0.34, 0.11, 0.03);
+        }
+        noiseSwell(t, 1.2, 0.07);
+    },
+
     // Tier 5a — placeholder fanfare (Doorkeeper Original Music replaces post-ship)
     fanfare: function (t) {
         var notes = [262, 330, 392, 523]; // C E G C — arpeggio then held chord
@@ -146,7 +166,8 @@ function drumroll(reveal) {
 }
 
 /* One resolution batch -> at most ONE tier sound, highest wins (no stacking).
-   Tier 5 (game concluded) > Tier 2 (player won delegates where they
+   Tier 5 (game concluded) > Tier 4 (black-swan card) > Tier 3 (major card,
+   or a scandal's truth coming out) > Tier 2 (player won delegates where they
    campaigned) > Tier 1 (any delegates awarded). */
 function turnSounds(game, lastResult) {
     if (!lastResult) return;
@@ -158,6 +179,17 @@ function turnSounds(game, lastResult) {
         play(won ? "fanfare" : "somber");
         return;
     }
+
+    // v2 step 3 — the news tiers. Tier 4 (klaxon) on a BLACK SWAN card and on
+    // nothing else; Tier 3 (sting) on a major card or a scandal's truth coming
+    // out. One sound per batch, highest wins: the klaxon is never followed by a
+    // tick or a chime (the spec's Silence Rule, by construction).
+    var ev = lastResult.event || null;
+    if (ev && ev.tier === "black_swan") { play("klaxon"); return; }
+    var fu = lastResult.eventFollowUps || [];
+    var truthOut = false;
+    for (var f = 0; f < fu.length; f++) { if (fu[f].type !== "confirmed") truthOut = true; }
+    if ((ev && ev.tier === "major") || truthOut) { play("sting"); return; }
 
     var player = null;
     for (var i = 0; i < game.field.length; i++) {

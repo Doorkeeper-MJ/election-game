@@ -101,6 +101,18 @@
           momentumBrake: true,
           events: true,
           opponentMoves: true
+        }),
+        // DEV / SWEEP ONLY — v2-2016 with the news switched off: the step-2 world,
+        // kept so a sweep can show what the events did, lever by lever, on the same
+        // seeds. Never offered to the player.
+        "v2-2016-noevents": Object.freeze({
+          name: "v2-2016-noevents",
+          cycle: 2016,
+          money: true,
+          dropouts: true,
+          momentumBrake: true,
+          events: false,
+          opponentMoves: true
         })
       });
       var DEFAULT_PROFILE = "frozen-2016";
@@ -308,8 +320,10 @@
           clinch: cycle2016.delegatesToClinch,
           // 1237
           history: [],
-          exits: []
+          exits: [],
           // step 2 — campaign suspensions this season (dropouts.js)
+          eventState: null
+          // step 3 — the deck, the news climate, pending scandals (events.js builds it on the first events turn)
         };
       }
       module.exports = { newGame: newGame2, buildField, groupByDate };
@@ -510,19 +524,78 @@
         // clamped to ±MOMENTUM_CAP after every contest.
         MOMENTUM_CAP: 90,
         LEADER_FLOOR_STEP: 5,
-        LEADER_FLOOR_MAX_TRIES: 100
-        // Set by sweep-cluster.js 2026-11-01 (100-seed grid, 200-seed acceptance). Cruz win% rows are
-        // hands-off / effort / effort+emphasis / +money, Trump hands-off in brackets; frozen baselines
-        // on the same 200 seeds: 18 / 36 / 41 / 41 [82].
-        //   M_CAP  60 → 16 / 32 / 47 / 47 [84]  — the band clipped the challenger's upside (effort-only fell 14 pts)
-        //   M_CAP  90 → 21 / 48 / 51 / 54 [79]  ← chosen: every lever at or above the v1 band, favorite still favored
-        //   M_CAP 120 → 20 / 48 / 55 / 52 [80]     no further gain; 200 → 25 / 47 / 51 / 59 [74] erodes Trump
-        //   at M_CAP 90: PROX 1 → [71] (too polarized toward the non-Trump pole) · PROX 4 → [81] (≈ PROX 2) ·
-        //   ENDORSE 0.2 → [76] · ENDORSE 0.5 → [76]; PROX 2 / ENDORSE 0.35 is the mid-grid point.
-        //   200-seed acceptance at the chosen knobs: 23.5 / 46 / 51 / 56 [76.5] · Jeb max-money 0 ·
-        //   leader zeroed 0 of 11,200 contests · 5.08 exits/season · field collapses Feb 20 → Mar 5.
-        // Persistence: with a FLAT N (4) every minor quit on turn 5 together (the cliff); DROP_N 2 + cash
-        // allowance staggers it Huckabee (t3) → Kasich/Christie/Paul (t4) → Rubio (t5) → Bush (t6).
+        LEADER_FLOOR_MAX_TRIES: 100,
+        // ---- THE CLUSTER, step 3 — EVENTS (spec §2.1; MJ's rulings 2026-11-01, 2026-12-04, 2026-12-05).
+        // Live only under a profile with events: true. Cards, tags and readings live in src/events/.
+        //
+        // THE NEWS CLIMATE — bursty, not a flat coin (MJ: "randomize… emulate the real world").
+        // A two-state weather, HOT or QUIET, carried from turn to turn. The four numbers are FIT
+        // OUTPUTS (fit-firerate.js), held to ONE sourced target: 7 shocks across the 22 contest
+        // dates of 2016 (Duet Job 32 + CC's checks 2026-12-04; MJ: "Fit to 7"). Long-run density =
+        // hot·P_FIRE_HOT + quiet·P_FIRE_QUIET = 7/22 = 0.318. The SHAPE of the burstiness is a design
+        // choice — one season of record cannot fit it (see fit-firerate.js's printout) — and is MJ's.
+        EVENT_P_HOT_STAY: 0.7,
+        // a hot news cycle stays hot
+        EVENT_P_QUIET_TO_HOT: 0.1521,
+        // a quiet one turns hot   (→ hot 33.6% of turns)
+        EVENT_P_FIRE_HOT: 0.65,
+        // chance of a card on a hot turn
+        EVENT_P_FIRE_QUIET: 0.15,
+        // …and on a quiet one
+        // fit-firerate.js, 4000 seasons, 2026-12-05 — every row at density 7/22; "2016 sits at" = share of
+        // simulated seasons at or below the real season's value (back-to-back news days 2 · longest quiet 5):
+        //   flat coin            7.0 ± 2.2 a season · back-to-back mean 2.1 (2016 at 65%) · longest quiet median 6 (45%)
+        //   mild   .60 .55/.20   7.0 ± 2.4          ·              2.4 (59%)            ·                      6 (41%)
+        //   medium .70 .65/.15   7.1 ± 2.7          ·              2.9 (51%)            ·                      6 (36%)  ← chosen: the real season is the median season
+        //   strong .80 .80/.10   7.2 ± 3.8          ·              3.8 (43%)            ·                      8 (26%)  — 18% of seasons get 3 news days or fewer
+        EVENT_MAX_REDRAWS: 3,
+        // a card with nobody to land on goes back; try another (prototype's budget)
+        // THE DRAW — weighted by tier, without replacement. The prototype drew uniformly (weight 1 each).
+        // ⚠ PROVISIONAL, no source: black swans at half weight so the klaxon keeps its power (SOUND_SPEC:
+        // "the rarer the sound, the more power it keeps"); card 30 far rarer still (MJ: "very rare").
+        EVENT_TIER_WEIGHT: { minor: 1, major: 1, black_swan: 0.5 },
+        EVENT_WEIGHT_HEALTH_EXIT: 0.1,
+        EVENT_HEALTH_EXIT_MIN_AGE: 60,
+        // ⚠ PROVISIONAL. The prototype said "over 70"; nobody in the 2016 field was (Trump 69).
+        // EFFECT SIZE — multipliers on the deck's polling / momentum deltas. The deck carries the
+        // PROTOTYPE'S numbers (unsourced; evidence tag "unsupported" on every card until Duet Job 35).
+        // These two are sweep outputs (sweep-events.js): how hard the news may hit before it drowns the
+        // player's levers.
+        EVENT_POLL_SCALE: 0.5,
+        EVENT_MOM_SCALE: 1,
+        // Set by sweep-events.js, 200 seeds, 2026-12-05. Cruz win% rows: hands-off / emphasis / effort /
+        // effort+emphasis / +money, [Trump hands-off], {Jeb max-money}. Same 200 seeds throughout.
+        //   v1 band (frozen)        18.0 / 25.5 / 36.0 / 41.0 / 41.0 [82.0] {0}
+        //   step 2 (news off)       23.5 / 34.5 / 46.0 / 51.0 / 56.0 [76.5] {0}
+        //   POLL 0.5 · MOM 0.5  →   22.0 / 34.0 / 41.5 / 51.5 / 51.0 [77.5] {0}
+        //   POLL 0.5 · MOM 1.0  →   22.5 / 35.0 / 45.0 / 50.5 / 53.0 [76.5] {0}   ← chosen: every lever inside noise of step 2
+        //   POLL 1.0 · MOM 0.5  →   19.5 / 29.5 / 41.0 / 48.5 / 48.5 [79.5] {0}
+        //   POLL 1.0 · MOM 1.0  →   20.5 / 27.5 / 43.5 / 50.0 / 46.5 [78.0] {0.5}  the prototype's sizes: emphasis −7, money −9.5 vs step 2
+        //   POLL 1.5 · MOM 1.0  →   18.0 / 31.0 / 42.5 / 46.0 / 44.5 [80.0] {0.5}
+        //   POLL 1.5 · MOM 1.5  →   21.0 / 31.0 / 43.0 / 47.0 / 44.0 [75.5] {0}
+        // FINDING: the POLLING half of a card is what crowds the player out. An event's polling move is
+        // PERMANENT and applies in every state left; the player's own push is +4 per effort point, one
+        // state, one night. At the prototype's sizes the news outweighs the campaign. Momentum decays on
+        // its own (×0.7 a contest), so its scale barely matters. Every row is at or above the v1 band;
+        // 0.5 is the row where step 3 costs the levers nothing. Job 35's sourced sizes replace this.
+        //   at the chosen scale — swan weight 0.25 / 0.5 / 1: no lever moves outside noise;
+        //   Teflon 0 / 0.8 / 1: none either (Teflon is a realism rule, not a balance lever).
+        // SCANDAL PROVENANCE (MJ 2026-11-01: "really true, or a dirty trick, or bad reporting").
+        // ⚠ PROVISIONAL, no source — every number in this block is CC's starting value, MJ's to rule,
+        // Job 35's to source. bad_reporting = 1 − the two below.
+        SCANDAL_P_TRUE: 0.5,
+        SCANDAL_P_DIRTY_TRICK: 0.25,
+        SCANDAL_RETURN_DIRTY_TRICK: 0.75,
+        // "most of the damage returns"
+        SCANDAL_RETURN_BAD_REPORTING: 0.9,
+        // "near-full recovery"
+        SCANDAL_WHIFF_POLLING: 1,
+        // "a whiff on whoever it helped" — the rival nearest the target
+        SCANDAL_WHIFF_MOMENTUM: 5,
+        // TEFLON (MJ: "some candidates can make it through, almost unscathed"). Share of a scandal's
+        // damage absorbed = EVENT_TEFLON_MAX × authenticity × strength / 100, both from the frozen
+        // calibration pack: Trump (10 × 9) absorbs 72%, Rubio (4 × 5) 16%. ⚠ The 0.8 is PROVISIONAL.
+        EVENT_TEFLON_MAX: 0.8
       };
     }
   });
@@ -759,7 +832,32 @@
         game2.exits = (game2.exits || []).concat(exits);
         return exits;
       }
-      module.exports = { enabled, apply, noteContest, liveField, isActive, leaderOf, issueDistance, proximity, redistribute, pickEndorsee, streakAllowance };
+      function forceExit(game2, leaver, reason) {
+        if (!enabled(game2) || !leaver || leaver.active === false) return null;
+        if (leaver.id === game2.playerId) return null;
+        const live = liveField(game2.field);
+        if (live.length - 1 < CFG2.DROPOUT_MIN_FIELD) return null;
+        const survivors = live.filter((c) => c !== leaver);
+        const turn = game2.turns[game2.turnIndex];
+        const r = redistribute(leaver, survivors, game2.cycle);
+        leaver.active = false;
+        leaver.exit = { turnIndex: game2.turnIndex, date: turn ? turn.date : null, reason };
+        const x = {
+          name: leaver.name,
+          id: leaver.id,
+          reason,
+          turnIndex: game2.turnIndex,
+          date: leaver.exit.date,
+          delegatesKept: leaver.delegates,
+          polling: Math.round(leaver.pollingAtExit * 100) / 100,
+          endorsed: r.endorsed,
+          endorsedId: r.endorsedId,
+          flows: r.flows
+        };
+        game2.exits = (game2.exits || []).concat([x]);
+        return x;
+      }
+      module.exports = { enabled, apply, forceExit, noteContest, liveField, isActive, leaderOf, issueDistance, proximity, redistribute, pickEndorsee, streakAllowance };
     }
   });
 
@@ -772,10 +870,13 @@
       function enabled(profile) {
         return !!(profile && profile.momentumBrake);
       }
-      function award(totalDel, live, cycle, rng, profile) {
+      function award(totalDel, live, cycle, rng, profile, floorOffName) {
         if (!enabled(profile)) return { awards: awardDelegates(totalDel, live, cycle, rng), floor: null };
         const leader = leaderOf(live);
         if (!leader) return { awards: awardDelegates(totalDel, live, cycle, rng), floor: null };
+        if (floorOffName && floorOffName === leader.name) {
+          return { awards: awardDelegates(totalDel, live, cycle, rng), floor: null, floorOff: leader.name };
+        }
         const diceState = rng.getState();
         const delsBefore = live.map((c) => c.delegates);
         const moBefore = leader.momentum;
@@ -810,6 +911,897 @@
     }
   });
 
+  // src/events/evidence.js
+  var require_evidence = __commonJS({
+    "src/events/evidence.js"(exports, module) {
+      var STRENGTHS = Object.freeze(["clear", "probable", "possible", "unsupported"]);
+      function blank() {
+        return { strength: "unsupported", source: null, effect: null, note: null, checked: null };
+      }
+      var BY_KIND = {};
+      for (let id = 1; id <= 30; id++) BY_KIND[id] = blank();
+      var BY_YEAR = {
+        2016: {}
+      };
+      function lookup(year, cardId) {
+        const y = BY_YEAR[year] && BY_YEAR[year][cardId];
+        const rec = y || BY_KIND[cardId] || blank();
+        return Object.freeze({ ...blank(), ...rec });
+      }
+      function audit() {
+        const problems = [];
+        const one = (where, rec) => {
+          if (STRENGTHS.indexOf(rec.strength) === -1) problems.push(`${where}: unknown strength "${rec.strength}"`);
+          if (rec.strength !== "unsupported") {
+            if (!rec.source) problems.push(`${where}: tagged "${rec.strength}" with no source`);
+            if (!rec.checked) problems.push(`${where}: tagged "${rec.strength}" with no checked-by`);
+          }
+        };
+        for (const id of Object.keys(BY_KIND)) one(`kind ${id}`, { ...blank(), ...BY_KIND[id] });
+        for (const y of Object.keys(BY_YEAR)) for (const id of Object.keys(BY_YEAR[y])) one(`${y} card ${id}`, { ...blank(), ...BY_YEAR[y][id] });
+        return problems;
+      }
+      function counts(year) {
+        const out = { clear: 0, probable: 0, possible: 0, unsupported: 0 };
+        for (let id = 1; id <= 30; id++) out[lookup(year, id).strength]++;
+        return out;
+      }
+      module.exports = { STRENGTHS, BY_KIND, BY_YEAR, lookup, audit, counts };
+    }
+  });
+
+  // src/events/masterDeck.js
+  var require_masterDeck = __commonJS({
+    "src/events/masterDeck.js"(exports, module) {
+      var Q = { PSY: "individual-inner", CUL: "collective-inner", BEH: "individual-outer", SYS: "collective-outer" };
+      var KINDS = [
+        /* --- Economic --- */
+        {
+          id: 1,
+          category: "Economic",
+          name: "Economic Boom",
+          description: "Jobs report beats expectations",
+          quadrant: Q.SYS,
+          tier: "minor",
+          resolver: "incumbent_party",
+          needs: ["incumbent_or_establishment"],
+          primary: { polling: 2, momentum: 6 }
+        },
+        {
+          id: 2,
+          category: "Economic",
+          name: "Recession Fears",
+          description: "GDP contracts unexpectedly",
+          quadrant: Q.SYS,
+          tier: "major",
+          resolver: "frontrunner_vs_rivals",
+          primary: { polling: -3, momentum: -15 },
+          secondary: { polling: 1, momentum: 5 }
+        },
+        {
+          id: 3,
+          category: "Economic",
+          name: "Gas Price Spike",
+          description: "Energy prices spike nationally",
+          quadrant: Q.CUL,
+          tier: "minor",
+          resolver: "lane:fiscal_hawks",
+          needs: ["lane:fiscal_hawks"],
+          primary: { polling: 2, momentum: 6 }
+        },
+        {
+          id: 4,
+          category: "Economic",
+          name: "Stock Market Crash",
+          description: "Markets drop 10%",
+          quadrant: Q.SYS,
+          tier: "minor",
+          resolver: "all_active",
+          primary: { polling: -2, momentum: -6 }
+        },
+        {
+          id: 5,
+          category: "Economic",
+          name: "Housing Crisis",
+          description: "Affordability at record low",
+          quadrant: Q.CUL,
+          tier: "minor",
+          resolver: "lane:progressives",
+          needs: ["lane:progressives"],
+          primary: { polling: 2, momentum: 6 }
+        },
+        /* --- Scandal --- */
+        {
+          id: 6,
+          category: "Scandal",
+          name: "Opposition Research Drop",
+          description: "Damaging research released",
+          quadrant: Q.PSY,
+          tier: "major",
+          resolver: "random_active",
+          scandal: true,
+          primary: { polling: -4, momentum: -20 }
+        },
+        {
+          id: 7,
+          category: "Scandal",
+          name: "Dark Money Revealed",
+          description: "Campaign finance irregularities",
+          quadrant: Q.CUL,
+          tier: "minor",
+          resolver: "lane:moderates",
+          needs: ["lane:moderates"],
+          primary: { polling: 2, momentum: 6 }
+        },
+        {
+          id: 8,
+          category: "Scandal",
+          name: "Social Media Leak",
+          description: "Private messages surface",
+          quadrant: Q.PSY,
+          tier: "major",
+          resolver: "random_active",
+          scandal: true,
+          primary: { polling: -3, momentum: -15 }
+        },
+        {
+          id: 9,
+          category: "Scandal",
+          name: "Past Statements Resurface",
+          description: "Archival gaffe discovered",
+          quadrant: Q.PSY,
+          tier: "minor",
+          resolver: "random_active",
+          scandal: true,
+          primary: { polling: -2, momentum: -8 }
+        },
+        {
+          id: 10,
+          category: "Scandal",
+          name: "Legal Trouble",
+          description: "Indictment or lawsuit; base rallies",
+          quadrant: Q.PSY,
+          tier: "black_swan",
+          resolver: "random_active",
+          scandal: true,
+          primary: { polling: -7, momentum: -35 },
+          secondary: { polling: 3, momentum: 10 },
+          sameTarget: true
+        },
+        /* --- Debate/Media --- */
+        {
+          id: 11,
+          category: "Debate/Media",
+          name: "Debate Upset",
+          description: "Underdog breaks through",
+          quadrant: Q.PSY,
+          tier: "major",
+          resolver: "lowest",
+          needs: ["debates"],
+          primary: { polling: 5, momentum: 25 }
+        },
+        {
+          id: 12,
+          category: "Debate/Media",
+          name: "Debate Gaffe",
+          description: "Front-runner stumbles",
+          quadrant: Q.PSY,
+          tier: "black_swan",
+          resolver: "frontrunner_vs_rivals",
+          needs: ["debates"],
+          primary: { polling: -6, momentum: -30 },
+          secondary: { polling: 1, momentum: 8 }
+        },
+        {
+          id: 13,
+          category: "Debate/Media",
+          name: "Viral Moment",
+          description: "Clip goes massively viral",
+          quadrant: Q.PSY,
+          tier: "major",
+          resolver: "random_active",
+          primary: { polling: 3, momentum: 15 }
+        },
+        {
+          id: 14,
+          category: "Debate/Media",
+          name: "Major Endorsement Covered",
+          description: "Media saturates on endorsement",
+          quadrant: Q.SYS,
+          tier: "major",
+          resolver: "random_active",
+          primary: { polling: 4, momentum: 20 }
+        },
+        {
+          id: 15,
+          category: "Debate/Media",
+          name: "Town Hall Success",
+          description: "Strong retail politics showing",
+          quadrant: Q.BEH,
+          tier: "minor",
+          resolver: "random_active",
+          primary: { polling: 2, momentum: 10 }
+        },
+        /* --- Foreign Policy --- */
+        {
+          id: 16,
+          category: "Foreign Policy",
+          name: "Foreign Policy Crisis",
+          description: "International incident erupts",
+          quadrant: Q.CUL,
+          tier: "black_swan",
+          resolver: "hawks_vs_doves",
+          needs: ["lane:hawks"],
+          primary: { polling: 5, momentum: 25 },
+          secondary: { polling: -3, momentum: -15 }
+        },
+        {
+          id: 17,
+          category: "Foreign Policy",
+          name: "Peace Deal",
+          description: "Diplomatic success announced",
+          quadrant: Q.SYS,
+          tier: "major",
+          resolver: "incumbent_party",
+          needs: ["incumbent_or_establishment"],
+          primary: { polling: 4, momentum: 20 }
+        },
+        {
+          id: 18,
+          category: "Foreign Policy",
+          name: "Military Incident",
+          description: "Hostile act by foreign power",
+          quadrant: Q.CUL,
+          tier: "minor",
+          resolver: "hawks_vs_doves",
+          needs: ["lane:hawks"],
+          primary: { polling: 3, momentum: 10 },
+          secondary: { polling: -1, momentum: -5 }
+        },
+        {
+          id: 19,
+          category: "Foreign Policy",
+          name: "Trade War Escalates",
+          description: "Economic nationalism surges",
+          quadrant: Q.CUL,
+          tier: "minor",
+          resolver: "lane:anti_globalists",
+          needs: ["lane:anti_globalists"],
+          primary: { polling: 2, momentum: 8 }
+        },
+        {
+          id: 20,
+          category: "Foreign Policy",
+          name: "Ally in Crisis",
+          description: "Major ally requests assistance",
+          quadrant: Q.SYS,
+          tier: "minor",
+          resolver: "all_active",
+          randomSign: true,
+          primary: { polling: 1, momentum: 3 }
+        },
+        /* --- Endorsements --- */
+        {
+          id: 21,
+          category: "Endorsements",
+          name: "Major Party Figure Endorses",
+          description: "Party elder makes choice",
+          quadrant: Q.SYS,
+          tier: "major",
+          resolver: "random_active",
+          primary: { polling: 4, momentum: 20 }
+        },
+        {
+          id: 22,
+          category: "Endorsements",
+          name: "Mega-Donor Enters",
+          description: "Billionaire backs a candidate",
+          quadrant: Q.BEH,
+          tier: "black_swan",
+          resolver: "random_active",
+          needs: ["money"],
+          primary: { polling: 4, momentum: 20, cash: 30 }
+        },
+        {
+          id: 23,
+          category: "Endorsements",
+          name: "Celebrity Endorsement",
+          description: "High-profile celebrity endorses",
+          quadrant: Q.BEH,
+          tier: "minor",
+          resolver: "random_active",
+          primary: { polling: 1, momentum: 5 }
+        },
+        {
+          id: 24,
+          category: "Endorsements",
+          name: "Union Endorsement",
+          description: "Major labor union backs Dem",
+          quadrant: Q.BEH,
+          tier: "major",
+          resolver: "random_of_party:Democrat",
+          needs: ["party:Democrat"],
+          primary: { polling: 3, momentum: 15 }
+        },
+        {
+          id: 25,
+          category: "Endorsements",
+          name: "Rival Drops and Endorses",
+          description: "Dropped candidate endorses",
+          quadrant: Q.BEH,
+          tier: "major",
+          resolver: "random_active",
+          needs: ["no_native_exit_endorsement"],
+          primary: { polling: 5, momentum: 20 }
+        },
+        /* --- Health --- */
+        {
+          id: 26,
+          category: "Health",
+          name: "Health Scare",
+          description: "Candidate briefly hospitalized",
+          quadrant: Q.PSY,
+          tier: "major",
+          resolver: "oldest",
+          needs: ["ages"],
+          primary: { polling: -2, momentum: -20 }
+        },
+        {
+          id: 27,
+          category: "Health",
+          name: "Age/Fitness Questioned",
+          description: "Media scrutinizes stamina",
+          quadrant: Q.PSY,
+          tier: "minor",
+          resolver: "oldest",
+          needs: ["ages"],
+          primary: { polling: -2, momentum: -8 }
+        },
+        {
+          id: 28,
+          category: "Health",
+          name: "Cognitive Test Demanded",
+          description: "Press demands health transparency",
+          quadrant: Q.PSY,
+          tier: "minor",
+          resolver: "frontrunner",
+          primary: { polling: -2, momentum: -8 }
+        },
+        {
+          id: 29,
+          category: "Health",
+          name: "Health Cleared",
+          description: "Candidate passes medical review",
+          quadrant: Q.PSY,
+          tier: "minor",
+          resolver: "oldest",
+          needs: ["ages"],
+          primary: { polling: 2, momentum: 10 }
+        },
+        {
+          id: 30,
+          category: "Health",
+          name: "Candidate Withdraws (Health)",
+          description: "Serious illness forces dropout",
+          quadrant: Q.SYS,
+          tier: "black_swan",
+          resolver: "elderly_struggling",
+          needs: ["ages", "dropouts"],
+          forceExit: true
+        }
+      ].map((k) => Object.freeze({ cycle: "any", needs: [], ...k }));
+      var DATED = [];
+      var MASTER = Object.freeze(KINDS.concat(DATED));
+      var EVIDENCE = require_evidence();
+      function whyIneligible(card, pack) {
+        if (card.cycle !== "any" && card.cycle !== pack.year) return `a ${card.cycle} card`;
+        for (const need of card.needs) {
+          if (!pack.has(need)) return pack.reasonFor(need);
+        }
+        return null;
+      }
+      function buildHand(pack) {
+        const hand = [], ineligible = [];
+        for (const card of MASTER) {
+          const why = whyIneligible(card, pack);
+          if (why) {
+            ineligible.push({ id: card.id, name: card.name, reason: why });
+            continue;
+          }
+          const read = pack.reads[card.id] || null;
+          hand.push(Object.freeze({
+            ...card,
+            cycle: pack.year,
+            // YEAR TAG — the cycle this card is being played in
+            masterCycle: card.cycle,
+            // "any" (a kind) or the year (a dated card)
+            evidence: EVIDENCE.lookup(pack.year, card.id),
+            // STRENGTH-OF-EVIDENCE TAG
+            resolver: read && read.resolver ? read.resolver : card.resolver,
+            reading: read ? read.reading : null
+            // how this cycle reads the card, in words
+          }));
+        }
+        return { hand, ineligible };
+      }
+      module.exports = { KINDS, DATED, MASTER, buildHand, whyIneligible, QUADRANTS: Q };
+    }
+  });
+
+  // src/events/pack-2016.js
+  var require_pack_2016 = __commonJS({
+    "src/events/pack-2016.js"(exports, module) {
+      var YEAR = 2016;
+      var AGES = Object.freeze({
+        "R16-1": 69,
+        // Donald Trump     b. 1946-06-14
+        "R16-2": 45,
+        // Ted Cruz         b. 1970-12-22
+        "R16-3": 44,
+        // Marco Rubio      b. 1971-05-28
+        "R16-4": 63,
+        // John Kasich      b. 1952-05-13
+        "R16-5": 62,
+        // Jeb Bush         b. 1953-02-11
+        "R16-6": 64,
+        // Ben Carson       b. 1951-09-18
+        "R16-7": 53,
+        // Chris Christie   b. 1962-09-06
+        "R16-8": 53,
+        // Rand Paul        b. 1963-01-07
+        "R16-9": 60
+        // Mike Huckabee    b. 1955-08-24
+      });
+      var AX = { IMMIGRATION: 0, TRADE: 1, ECONOMY: 2, FOREIGN: 3, ESTABLISHMENT: 4, SOCIAL: 5 };
+      var LANES = Object.freeze({
+        hawks: { axis: AX.FOREIGN, op: ">=", value: 7, reading: "the hawks (Foreign Policy 7+)" },
+        doves: { axis: AX.FOREIGN, op: "<=", value: 4, reading: "the doves (Foreign Policy 4 or under)" },
+        anti_globalists: { axis: AX.TRADE, op: ">=", value: 7, reading: "the protectionists (Trade 7+)" },
+        fiscal_hawks: { axis: AX.ECONOMY, op: ">=", value: 6, reading: "the candidates running on jobs and prices (Economy/Jobs 6+)" },
+        moderates: { axis: AX.ESTABLISHMENT, op: ">=", value: 7, reading: "the outsiders (Establishment axis 7+): exposed insider money helps whoever runs against the insiders" },
+        progressives: null
+      });
+      var CAPS = Object.freeze({
+        "incumbent_or_establishment": true,
+        // no incumbent to point at → read as the establishment candidate (below)
+        "money": true,
+        // step 1: the war chest
+        "ages": true,
+        // AGES above
+        "dropouts": true,
+        // step 2: a forced exit has somewhere to go
+        "debates": false,
+        "party:Democrat": false,
+        "no_native_exit_endorsement": false
+      });
+      var REASONS = Object.freeze({
+        "debates": "debates are held for step 5 \u2014 the first debate in the game is the real thing, a choice, not a card (MJ, 2026-11-01)",
+        "party:Democrat": "needs a Democrat; this is a one-party primary",
+        "no_native_exit_endorsement": "the exit-and-endorse is modeled natively since step 2 (dropouts.js) \u2014 the card would double it",
+        "lane:progressives": "needs a progressive lane; the 2016 Republican field has none"
+      });
+      var READS = Object.freeze({
+        1: { resolver: "establishment", reading: "lands on the establishment candidate (there is no incumbent to point at)" },
+        17: { resolver: "establishment", reading: "lands on the establishment candidate (there is no incumbent to point at)" }
+      });
+      var ESTABLISHMENT_AXIS = AX.ESTABLISHMENT;
+      var SHOCKS = Object.freeze([
+        { date: "2016-02-13", what: "Justice Scalia dies", job32: "partly", before: "2016-02-20", counted: true, evidence: "unsupported" },
+        { date: "2016-02-26", what: "Christie endorses Trump", job32: "confirmed", before: "2016-03-01", counted: true, evidence: "unsupported" },
+        { date: "2016-03-03", what: "Romney's speech against Trump", job32: "partly", before: "2016-03-05", counted: true, evidence: "unsupported" },
+        { date: "2016-03-11", what: "The Chicago rally is called off", job32: "partly", before: "2016-03-12", counted: true, evidence: "unsupported" },
+        { date: "2016-03-29", what: "The Wisconsin run (Lewandowski charged, Walker endorses Cruz, the abortion remark)", job32: "confirmed", before: "2016-04-05", counted: true, evidence: "unsupported" },
+        { date: "2016-04-09", what: "Colorado's delegates go to Cruz", job32: "confirmed", before: "2016-04-19", counted: true, evidence: "unsupported" },
+        { date: "2016-04-24", what: "The Cruz\u2013Kasich pact", job32: "confirmed", before: "2016-04-26", counted: true, evidence: "unsupported" },
+        // same-day shocks — happened on a contest date; NOT counted (MJ's "Fit to 7")
+        { date: "2016-02-01", what: "The Carson-is-quitting rumor (Iowa night)", job32: "partly", before: "2016-02-01", counted: false, evidence: "unsupported" },
+        { date: "2016-03-22", what: "The Brussels attacks", job32: "partly", before: "2016-03-22", counted: false, evidence: "unsupported" }
+      ]);
+      var SHOCK_TARGET = Object.freeze({ shocks: 7, dates: 22 });
+      function has(need) {
+        if (need.indexOf("lane:") === 0) return !!LANES[need.slice(5)];
+        return CAPS[need] === true;
+      }
+      function reasonFor(need) {
+        return REASONS[need] || `this cycle lacks "${need}"`;
+      }
+      module.exports = Object.freeze({
+        year: YEAR,
+        AGES,
+        AX,
+        LANES,
+        CAPS,
+        READS,
+        ESTABLISHMENT_AXIS,
+        SHOCKS,
+        SHOCK_TARGET,
+        has,
+        reasonFor,
+        reads: READS
+      });
+    }
+  });
+
+  // src/events/events.js
+  var require_events = __commonJS({
+    "src/events/events.js"(exports, module) {
+      var CFG2 = require_config_play();
+      var DECK = require_masterDeck();
+      var PACKS = { 2016: require_pack_2016() };
+      var dropouts = require_dropouts();
+      function enabled(game2) {
+        return !!(game2 && game2.profile && game2.profile.events);
+      }
+      function packFor(game2) {
+        const year = game2.profile.cycle;
+        const pack = PACKS[year];
+        if (!pack) throw new Error(`events: no event pack for cycle ${year}`);
+        return pack;
+      }
+      function stateOf(game2) {
+        if (!game2.eventState) {
+          const pack = packFor(game2);
+          const built = DECK.buildHand(pack);
+          game2.eventState = {
+            year: pack.year,
+            hand: built.hand,
+            // the cycle's cards (frozen objects)
+            ineligible: built.ineligible,
+            deck: built.hand.map((c) => c.id),
+            // ids still to be drawn
+            climate: null,
+            // "hot" | "quiet" — set on the first turn
+            pending: [],
+            // scandals whose truth is not yet known
+            floorBreaks: [],
+            // { turnIndex, id, name, cardId } — the floor override, when earned
+            log: [],
+            // every event fired this season
+            trail: []
+            // per turn: { turnIndex, climate, newsDay, cardId } — the weather record (gates, sweeps; never shown)
+          };
+        }
+        return game2.eventState;
+      }
+      function stationaryHot() {
+        const a = CFG2.EVENT_P_QUIET_TO_HOT, b = 1 - CFG2.EVENT_P_HOT_STAY;
+        return a / (a + b);
+      }
+      function stepClimate(prev, r) {
+        if (prev === null) return r < stationaryHot() ? "hot" : "quiet";
+        if (prev === "hot") return r < CFG2.EVENT_P_HOT_STAY ? "hot" : "quiet";
+        return r < CFG2.EVENT_P_QUIET_TO_HOT ? "hot" : "quiet";
+      }
+      function fireProbability(climate) {
+        return climate === "hot" ? CFG2.EVENT_P_FIRE_HOT : CFG2.EVENT_P_FIRE_QUIET;
+      }
+      function expectedDensity() {
+        const h = stationaryHot();
+        return h * CFG2.EVENT_P_FIRE_HOT + (1 - h) * CFG2.EVENT_P_FIRE_QUIET;
+      }
+      function lanePredicate(lane) {
+        return (c) => {
+          const v = c.calib ? c.calib.issues[lane.axis] : null;
+          if (v === null || v === void 0) return false;
+          return lane.op === ">=" ? v >= lane.value : v <= lane.value;
+        };
+      }
+      function pick(list, rng) {
+        return list.length ? list[Math.floor(rng() * list.length)] : null;
+      }
+      function frontrunner(live) {
+        return live.slice().sort((a, b) => b.delegates - a.delegates || b.polling - a.polling)[0] || null;
+      }
+      function oldest(live, pack) {
+        return live.slice().sort((a, b) => (pack.AGES[b.id] || 0) - (pack.AGES[a.id] || 0))[0] || null;
+      }
+      function resolveTargets(card, game2, rng) {
+        const pack = packFor(game2);
+        const live = dropouts.liveField(game2.field);
+        const none = { primary: [], secondary: [] };
+        const r = card.resolver;
+        if (r === "random_active") {
+          const p = pick(live, rng);
+          return { primary: p ? [p] : [], secondary: [] };
+        }
+        if (r === "all_active") return { primary: live, secondary: [] };
+        if (r === "frontrunner") {
+          const f = frontrunner(live);
+          return { primary: f ? [f] : [], secondary: [] };
+        }
+        if (r === "frontrunner_vs_rivals") {
+          const f = frontrunner(live);
+          return f ? { primary: [f], secondary: live.filter((c) => c !== f) } : none;
+        }
+        if (r === "lowest") {
+          const l = live.slice().sort((a, b) => a.polling - b.polling)[0];
+          return { primary: l ? [l] : [], secondary: [] };
+        }
+        if (r === "oldest") {
+          const o = oldest(live, pack);
+          return { primary: o ? [o] : [], secondary: [] };
+        }
+        if (r === "establishment") {
+          const ax = pack.ESTABLISHMENT_AXIS;
+          const e = live.slice().sort((a, b) => a.calib.issues[ax] - b.calib.issues[ax] || b.polling - a.polling)[0];
+          return { primary: e ? [e] : [], secondary: [] };
+        }
+        if (r === "hawks_vs_doves") {
+          const hawks = pack.LANES.hawks ? live.filter(lanePredicate(pack.LANES.hawks)) : [];
+          const doves = pack.LANES.doves ? live.filter(lanePredicate(pack.LANES.doves)) : [];
+          return { primary: hawks, secondary: doves };
+        }
+        if (r.indexOf("lane:") === 0) {
+          const lane = pack.LANES[r.slice(5)];
+          return { primary: lane ? live.filter(lanePredicate(lane)) : [], secondary: [] };
+        }
+        if (r === "elderly_struggling") {
+          const leader = dropouts.leaderOf(live);
+          const pool = live.filter((c) => c.id !== game2.playerId && c !== leader && (pack.AGES[c.id] || 0) >= CFG2.EVENT_HEALTH_EXIT_MIN_AGE);
+          if (!pool.length || live.length - 1 < CFG2.DROPOUT_MIN_FIELD) return none;
+          const t = pool.slice().sort((a, b) => a.momentum - b.momentum || a.polling - b.polling)[0];
+          return { primary: [t], secondary: [] };
+        }
+        return none;
+      }
+      function teflonOf(c) {
+        if (!c.calib) return 0;
+        return CFG2.EVENT_TEFLON_MAX * (c.calib.authenticity * c.calib.strength) / 100;
+      }
+      function clampMomentum(game2, v) {
+        if (!game2.profile.momentumBrake) return v;
+        return Math.max(-CFG2.MOMENTUM_CAP, Math.min(CFG2.MOMENTUM_CAP, v));
+      }
+      function move(game2, c, dPoll, dMom, dCash) {
+        const p0 = c.polling, m0 = c.momentum, k0 = c.cash || 0;
+        c.polling = Math.max(0, c.polling + dPoll);
+        c.momentum = clampMomentum(game2, c.momentum + dMom);
+        if (dCash) c.cash = Math.max(0, k0 + dCash);
+        return { polling: c.polling - p0, momentum: c.momentum - m0, cash: (c.cash || 0) - k0 };
+      }
+      function round2(x) {
+        return Math.round(x * 100) / 100;
+      }
+      function applyBlock(game2, card, list, block, role, rng, out) {
+        if (!block) return;
+        for (const c of list) {
+          const sign = card.randomSign ? rng() < 0.5 ? -1 : 1 : 1;
+          let dPoll = (block.polling || 0) * sign * CFG2.EVENT_POLL_SCALE;
+          let dMom = (block.momentum || 0) * sign * CFG2.EVENT_MOM_SCALE;
+          const dCash = block.cash || 0;
+          let teflon = 0;
+          if (card.scandal && role === "primary") {
+            teflon = teflonOf(c);
+            if (dPoll < 0) dPoll *= 1 - teflon;
+            if (dMom < 0) dMom *= 1 - teflon;
+          }
+          const moved = move(game2, c, dPoll, dMom, dCash);
+          out.push({
+            id: c.id,
+            name: c.name,
+            role,
+            is_player: c.id === game2.playerId,
+            polling: moved.polling,
+            momentum: moved.momentum,
+            cash: moved.cash,
+            teflon: round2(teflon)
+          });
+        }
+      }
+      function drawProvenance(rng) {
+        const r = rng();
+        if (r < CFG2.SCANDAL_P_TRUE) return "true";
+        if (r < CFG2.SCANDAL_P_TRUE + CFG2.SCANDAL_P_DIRTY_TRICK) return "dirty_trick";
+        return "bad_reporting";
+      }
+      function fileScandal(game2, st, card, target, hit, rng) {
+        const provenance = drawProvenance(rng);
+        const lag = 1 + (rng() < 0.5 ? 0 : 1);
+        const delay = provenance === "bad_reporting" ? 1 : lag;
+        const rivals = dropouts.liveField(game2.field).filter((c) => c !== target);
+        const gainer = rivals.length ? dropouts.pickEndorsee(target, rivals, game2.cycle) : null;
+        st.pending.push({
+          cardId: card.id,
+          cardName: card.name,
+          tier: card.tier,
+          targetId: target.id,
+          targetName: target.name,
+          provenance,
+          firedTurn: game2.turnIndex,
+          dueTurn: game2.turnIndex + delay,
+          damage: { polling: Math.min(0, hit.polling), momentum: Math.min(0, hit.momentum) },
+          // ≤ 0, as actually applied
+          gainerId: gainer ? gainer.id : null
+        });
+        const leader = dropouts.leaderOf(dropouts.liveField(game2.field));
+        if (provenance === "true" && card.tier === "black_swan" && leader && leader === target && game2.profile.momentumBrake) {
+          st.floorBreaks.push({ turnIndex: game2.turnIndex, id: target.id, name: target.name, cardId: card.id });
+        }
+      }
+      function resolveDue(game2, st) {
+        const out = [];
+        const still = [];
+        for (const p of st.pending) {
+          if (p.dueTurn > game2.turnIndex) {
+            still.push(p);
+            continue;
+          }
+          const target = game2.field.find((c) => c.id === p.targetId);
+          const alive = target && target.active !== false;
+          const rec = {
+            type: p.provenance === "true" ? "confirmed" : p.provenance === "dirty_trick" ? "unravelled" : "corrected",
+            provenance: p.provenance,
+            cardId: p.cardId,
+            cardName: p.cardName,
+            target: p.targetName,
+            targetId: p.targetId,
+            target_is_player: p.targetId === game2.playerId,
+            firedTurn: p.firedTurn,
+            targetStillRunning: !!alive,
+            returned: { polling: 0, momentum: 0 },
+            whiff: null
+          };
+          if (p.provenance !== "true" && alive) {
+            const share = p.provenance === "dirty_trick" ? CFG2.SCANDAL_RETURN_DIRTY_TRICK : CFG2.SCANDAL_RETURN_BAD_REPORTING;
+            const moved = move(game2, target, -p.damage.polling * share, -p.damage.momentum * share, 0);
+            rec.returned = { polling: moved.polling, momentum: moved.momentum };
+          }
+          if (p.provenance === "dirty_trick" && p.gainerId) {
+            const g = game2.field.find((c) => c.id === p.gainerId);
+            if (g && g.active !== false) {
+              const moved = move(game2, g, -CFG2.SCANDAL_WHIFF_POLLING, -CFG2.SCANDAL_WHIFF_MOMENTUM, 0);
+              rec.whiff = { id: g.id, name: g.name, is_player: g.id === game2.playerId, polling: moved.polling, momentum: moved.momentum };
+            }
+          }
+          out.push(rec);
+        }
+        st.pending = still;
+        return out;
+      }
+      function weightOf(card) {
+        if (card.forceExit) return CFG2.EVENT_WEIGHT_HEALTH_EXIT;
+        return CFG2.EVENT_TIER_WEIGHT[card.tier] || 0;
+      }
+      function drawCard(st, rng, skip) {
+        const ids = st.deck.filter((id) => !skip.has(id));
+        const cards = ids.map((id) => st.hand.find((c) => c.id === id));
+        const total = cards.reduce((s, c) => s + weightOf(c), 0);
+        const r = rng() * total;
+        if (!cards.length || total <= 0) return null;
+        let acc = 0;
+        for (const c of cards) {
+          acc += weightOf(c);
+          if (r < acc) return c;
+        }
+        return cards[cards.length - 1];
+      }
+      function headlineFor(card, targets) {
+        const prim = targets.filter((t) => t.role === "primary");
+        const last = (n) => n.split(" ").pop();
+        if (card.forceExit) return `${card.name}: ${prim.map((t) => last(t.name)).join(", ")}`;
+        if (prim.length === 1) return `${card.name}: ${last(prim[0].name)}`;
+        return card.name;
+      }
+      function fire(game2, st, card, rng, forced) {
+        const t = forced || resolveTargets(card, game2, rng);
+        if (!t.primary.length) return null;
+        const targets = [];
+        const exits = [];
+        if (card.forceExit) {
+          const leaver = t.primary[0];
+          const x = dropouts.forceExit(game2, leaver, "health");
+          if (!x) return null;
+          exits.push(x);
+          targets.push({ id: leaver.id, name: leaver.name, role: "primary", is_player: false, polling: -x.polling, momentum: 0, cash: 0, teflon: 0, exited: true });
+        } else {
+          applyBlock(game2, card, t.primary, card.primary, "primary", rng, targets);
+          if (card.sameTarget) applyBlock(game2, card, t.primary, card.secondary, "same-target", rng, targets);
+          else applyBlock(game2, card, t.secondary, card.secondary, "secondary", rng, targets);
+          if (card.scandal) {
+            const hit = targets.find((x) => x.role === "primary");
+            fileScandal(game2, st, card, t.primary[0], hit, rng);
+          }
+        }
+        const pack = packFor(game2);
+        const lane = card.resolver.indexOf("lane:") === 0 ? pack.LANES[card.resolver.slice(5)] : null;
+        const event = {
+          cardId: card.id,
+          name: card.name,
+          category: card.category,
+          description: card.description,
+          tier: card.tier,
+          quadrant: card.quadrant,
+          cycle: card.cycle,
+          // YEAR TAG
+          evidence: card.evidence,
+          // STRENGTH-OF-EVIDENCE TAG { strength, source, effect, note, checked }
+          reading: card.reading || (lane ? `lands on ${lane.reading}` : null),
+          is_scandal: !!card.scandal,
+          // provenance is NOT here — nobody knows yet
+          headline: headlineFor(card, targets),
+          targets,
+          forced_exit: exits.length ? exits[0].name : null,
+          turnIndex: game2.turnIndex
+        };
+        return { event, exits };
+      }
+      function apply(game2) {
+        const nothing = { event: null, followUps: [], exits: [] };
+        if (!enabled(game2)) return nothing;
+        const st = stateOf(game2);
+        const rng = game2.dice.event(game2.turnIndex);
+        st.climate = stepClimate(st.climate, rng());
+        const newsDay = rng() < fireProbability(st.climate);
+        const followUps = resolveDue(game2, st);
+        let fired = null;
+        if (newsDay) {
+          const skip = /* @__PURE__ */ new Set();
+          for (let tries = 0; tries <= CFG2.EVENT_MAX_REDRAWS && !fired; tries++) {
+            const card = drawCard(st, rng, skip);
+            if (!card) break;
+            fired = fire(game2, st, card, rng);
+            if (fired) st.deck = st.deck.filter((id) => id !== card.id);
+            else skip.add(card.id);
+          }
+        }
+        if (fired) st.log.push(fired.event);
+        st.trail.push({ turnIndex: game2.turnIndex, climate: st.climate, newsDay, cardId: fired ? fired.event.cardId : null });
+        return { event: fired ? fired.event : null, followUps, exits: fired ? fired.exits : [], climate: st.climate, newsDay };
+      }
+      function floorOff(game2) {
+        if (!enabled(game2) || !game2.eventState) return null;
+        const b = game2.eventState.floorBreaks.find((x) => x.turnIndex === game2.turnIndex);
+        return b ? b.name : null;
+      }
+      function demo(game2, cardId, opts) {
+        if (!enabled(game2)) return null;
+        const st = stateOf(game2);
+        const card = st.hand.find((c) => c.id === cardId);
+        if (!card) return null;
+        const o = opts || {};
+        const rng = game2.dice.event(game2.turnIndex);
+        let forced = null;
+        if (o.targetId) {
+          const target = dropouts.liveField(game2.field).find((c) => c.id === o.targetId);
+          if (!target) return null;
+          forced = { primary: [target], secondary: [] };
+        }
+        const before = st.pending.length;
+        const fired = fire(game2, st, card, rng, forced);
+        if (!fired) return null;
+        st.deck = st.deck.filter((id) => id !== card.id);
+        st.log.push(fired.event);
+        if (o.provenance && st.pending.length > before) {
+          const p = st.pending[st.pending.length - 1];
+          st.floorBreaks = st.floorBreaks.filter((b) => !(b.turnIndex === game2.turnIndex && b.cardId === card.id));
+          p.provenance = o.provenance;
+          if (o.provenance === "bad_reporting") p.dueTurn = game2.turnIndex + 1;
+          const leader = dropouts.leaderOf(dropouts.liveField(game2.field));
+          if (o.provenance === "true" && card.tier === "black_swan" && leader && leader.id === p.targetId && game2.profile.momentumBrake) {
+            st.floorBreaks.push({ turnIndex: game2.turnIndex, id: p.targetId, name: p.targetName, cardId: card.id });
+          }
+        }
+        return fired;
+      }
+      module.exports = {
+        enabled,
+        apply,
+        floorOff,
+        demo,
+        stateOf,
+        packFor,
+        stepClimate,
+        fireProbability,
+        stationaryHot,
+        expectedDensity,
+        resolveTargets,
+        teflonOf,
+        weightOf,
+        drawProvenance
+      };
+    }
+  });
+
   // src/turnLoop.js
   var require_turnLoop = __commonJS({
     "src/turnLoop.js"(exports, module) {
@@ -819,6 +1811,7 @@
       var moneyLever = require_moneyLever();
       var dropouts = require_dropouts();
       var brake = require_momentumBrake();
+      var events = require_events();
       var RNG = require_rng();
       function computeEffect(realAwards, cfAwards) {
         const real = {};
@@ -850,6 +1843,9 @@
         const player = game2.field.find((c) => c.id === game2.playerId);
         const dice = game2.dice.contest;
         const exits = dropouts.apply(game2);
+        const news = events.apply(game2);
+        for (const x of news.exits) exits.push(x);
+        const floorOff = events.floorOff(game2);
         const receipt = moneyLever.apply(game2, player, moves);
         const allocated = campaignLever.totalAllocated(moves);
         if (allocated > receipt.pool) {
@@ -868,6 +1864,10 @@
           contests: [],
           exits,
           // step 2 — who suspended before today's voting, and where their voters went
+          event: news.event,
+          // step 3 — the card that fired before today's voting (null on a quiet day)
+          eventFollowUps: news.followUps,
+          // step 3 — scandals whose truth came out today
           playerMoves: {
             effort: effortSpent,
             emphasis: emphasisChosen,
@@ -878,6 +1878,7 @@
             pool: receipt.pool,
             // base + bought
             cashAfter: receipt.cashAfter,
+            cashFromNews: news.event ? news.event.targets.filter((t) => t.is_player).reduce((s, t) => s + (t.cash || 0), 0) : 0,
             any: Object.keys(effortSpent).length > 0 || emphasisChosen !== null
           }
         };
@@ -892,7 +1893,7 @@
             game2.cycle,
             moves ? moves.emphasis : null
           );
-          const real = brake.award(contest.delegates, live, game2.cycle, dice, game2.profile);
+          const real = brake.award(contest.delegates, live, game2.cycle, dice, game2.profile, floorOff);
           const awards = real.awards;
           processContestMomentum(live, awards);
           brake.clampBand(live, game2.profile);
@@ -900,15 +1901,17 @@
           if (bump !== 0 && player) player.polling -= bump;
           const cfRng = RNG.makeRng(0);
           cfRng.setState(rngState);
-          const cfAwards = brake.award(contest.delegates, preField, game2.cycle, cfRng, game2.profile).awards;
+          const cfAwards = brake.award(contest.delegates, preField, game2.cycle, cfRng, game2.profile, floorOff).awards;
           dropouts.noteContest(live, awards);
           result.contests.push({
             state: contest.state,
             delegates: contest.delegates,
             awards,
             effect: computeEffect(awards, cfAwards),
-            leaderFloor: real.floor
+            leaderFloor: real.floor,
             // null, or { name, lift, tries, held } — a cause that was not the player
+            floorOff: real.floorOff || null
+            // step 3 — the leader whose floor was off here (true black-swan scandal), or null
           });
         }
         game2.history.push(result);
@@ -1194,6 +2197,23 @@
           tone(100, 240, "sine", t, DRUMROLL_S - 0.2, 0.1, 0.3);
           tone(170, 55, "sine", t + DRUMROLL_S - 0.15, 0.16, 0.35);
         },
+        // Tier 3 — STING (v2 step 3): 3-note dramatic hit, ~1.5s — "look up NOW".
+        // Fires on a MAJOR news card, or when a scandal's truth comes out.
+        sting: function(t) {
+          tone(392, null, "sawtooth", t, 0.22, 0.14);
+          tone(466, null, "sawtooth", t + 0.16, 0.22, 0.14);
+          tone(622, null, "sawtooth", t + 0.32, 1.1, 0.16, 0.02);
+          tone(311, null, "triangle", t + 0.32, 1.1, 0.1, 0.02);
+        },
+        // Tier 4 — KLAXON (v2 step 3): low alarm swell + pulse, ~2.5s — stomach-drop.
+        // BLACK SWAN cards ONLY. No other trigger may ever use this sound (SOUND_SPEC).
+        klaxon: function(t) {
+          tone(70, 110, "sawtooth", t, 2.4, 0.16, 0.5);
+          for (var k = 0; k < 4; k++) {
+            tone(233, 196, "square", t + 0.25 + k * 0.52, 0.34, 0.11, 0.03);
+          }
+          noiseSwell(t, 1.2, 0.07);
+        },
         // Tier 5a — placeholder fanfare (Doorkeeper Original Music replaces post-ship)
         fanfare: function(t) {
           var notes = [262, 330, 392, 523];
@@ -1235,6 +2255,20 @@
           endPlayedFor = game2;
           var won = game2.nominee && game2.nominee.id === game2.playerId;
           play(won ? "fanfare" : "somber");
+          return;
+        }
+        var ev = lastResult2.event || null;
+        if (ev && ev.tier === "black_swan") {
+          play("klaxon");
+          return;
+        }
+        var fu = lastResult2.eventFollowUps || [];
+        var truthOut = false;
+        for (var f = 0; f < fu.length; f++) {
+          if (fu[f].type !== "confirmed") truthOut = true;
+        }
+        if (ev && ev.tier === "major" || truthOut) {
+          play("sting");
           return;
         }
         var player = null;
@@ -1519,11 +2553,52 @@ ${moneyOn ? "All three are" : "Both are"} optional. Skip them to play it straigh
         const movesMade = pm ? pm.any : null;
         let pushedAnywhere = false;
         let netPlayerDelta = 0;
+        const pts = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(1)}`;
+        for (const f of lastResult2.eventFollowUps || []) {
+          const who = lastName(f.target);
+          const head = f.type === "unravelled" ? `\u{1F4F0} IT WAS A DIRTY TRICK \u2014 the \u201C${f.cardName}\u201D story on ${who} falls apart` : f.type === "corrected" ? `\u{1F4F0} CORRECTION \u2014 the \u201C${f.cardName}\u201D story on ${who} was bad reporting` : `\u{1F4F0} THE STORY STANDS \u2014 \u201C${f.cardName}\u201D on ${who} is confirmed`;
+          wrap.appendChild(el("div", { class: "newsflash followup", text: head }));
+          let detail;
+          if (f.type === "confirmed") detail = "It was true. Nothing comes back.";
+          else if (!f.targetStillRunning) detail = `${who} is out of the race; the damage was done.`;
+          else detail = `${who} recovers ${pts(f.returned.polling)} polling` + (f.whiff ? ` \xB7 the blame lands on ${lastName(f.whiff.name)}: ${pts(f.whiff.polling)}` : "");
+          wrap.appendChild(el("div", { class: "effect-exit", text: detail }));
+        }
+        const ev = lastResult2.event;
+        if (ev) {
+          const swan = ev.tier === "black_swan";
+          wrap.appendChild(el("div", {
+            class: "newsflash" + (swan ? " swan" : ""),
+            text: `${swan ? "\u{1F6A8} BLACK SWAN \u2014 " : "\u{1F4F0} "}${ev.headline.toUpperCase()}`
+          }));
+          const net = [];
+          for (const t2 of ev.targets) {
+            if (t2.exited) continue;
+            const row = net.find((n) => n.name === t2.name);
+            if (row) {
+              row.polling += t2.polling;
+              row.momentum += t2.momentum;
+              row.cash += t2.cash || 0;
+            } else net.push({ name: t2.name, polling: t2.polling, momentum: t2.momentum, cash: t2.cash || 0 });
+          }
+          const moved = net.filter((t2) => t2.polling !== 0 || t2.momentum !== 0 || t2.cash !== 0).sort((a, b) => Math.abs(b.polling) - Math.abs(a.polling)).slice(0, 4).map((t2) => `${lastName(t2.name)} ${pts(t2.polling)}` + (t2.cash ? ` \xB7 +${t2.cash} cash` : ""));
+          const more = net.length > 4 ? " \xB7 \u2026" : "";
+          const lines = [`${ev.description}.` + (ev.reading ? ` In 2016 this ${ev.reading}.` : "")];
+          if (moved.length) lines.push(`Polling: ${moved.join(" \xB7 ")}${more}`);
+          const shrug = ev.is_scandal ? ev.targets.find((t2) => t2.role === "primary" && t2.teflon >= 0.5) : null;
+          if (ev.is_scandal) lines.push("Nobody knows yet whether it is true." + (shrug ? ` ${lastName(shrug.name)} shrugs most of it off.` : ""));
+          wrap.appendChild(el("div", { class: "effect-exit news-detail", text: lines.join(" ") }));
+          const e = ev.evidence || { strength: "unsupported" };
+          wrap.appendChild(el("div", {
+            class: "evidence-tag ev-" + e.strength,
+            text: `${ev.cycle} deck \xB7 evidence that this kind of event moves a race: ${e.strength.toUpperCase()}` + (e.strength === "unsupported" ? " (not yet checked)" : "") + (e.source ? ` \u2014 ${e.source}` : "")
+          }));
+        }
         for (const x of lastResult2.exits || []) {
           const who = lastName(x.name);
           wrap.appendChild(el("div", {
             class: "newsflash",
-            text: x.endorsed ? `\u{1F4F0} ${who.toUpperCase()} SUSPENDS CAMPAIGN \u2014 endorses ${lastName(x.endorsed)}` : `\u{1F4F0} ${who.toUpperCase()} SUSPENDS CAMPAIGN`
+            text: (x.reason === "health" ? `\u{1F4F0} ${who.toUpperCase()} WITHDRAWS ON DOCTORS' ORDERS` : `\u{1F4F0} ${who.toUpperCase()} SUSPENDS CAMPAIGN`) + (x.endorsed ? ` \u2014 endorses ${lastName(x.endorsed)}` : "")
           }));
           const flows = x.flows.slice(0, 4).map((f) => `${lastName(f.name)} +${f.amount.toFixed(1)}`).join(" \xB7 ");
           wrap.appendChild(el("div", {
@@ -1606,7 +2681,8 @@ Every number, state name, date, candidate name, and delegate count you use must 
 Specifically, this game models ONLY: delegates, momentum, polling, per-state contests, the calendar, and the player's levers exactly as listed under levers_available_to_player in the JSON.
 Money: if and only if the JSON carries campaign_cash fields (campaign_cash_remaining, campaign_cash_at_start, player_extra_effort_bought_this_turn), the player has a finite war chest that buys extra effort points, and you may cite those numbers. That is the ONLY money in this game. If the JSON has no campaign_cash fields, there is no money in this game and you never mention money.
 Campaign suspensions: if and only if the JSON carries campaign_suspensions (under this_turn_result) or a field.suspended_campaigns list, those candidates have ended their campaigns \u2014 before today's contests \u2014 and keep the delegates they won. A suspension's "endorsed" field names the rival that candidate endorsed on the way out; you may report that endorsement, and polling_redistributed_to says where his voters went. That is the ONLY kind of endorsement in this game. If the JSON has no campaign_suspensions and no suspended_campaigns, nobody has quit and there are no endorsements.
-There is NO fundraising, NO donors, NO ad spending, NO endorsements (other than an exit endorsement in campaign_suspensions), NO debates, NO scandals, and NO national polling averages in this game. Never refer to any of them, not even in passing or as color.
+News events: if and only if the JSON carries news_event (under this_turn_result), that one event happened before today's contests, and you may report it: its headline, what_happened, who it moved and by how much (effects), and a forced_withdrawal if there is one. That is the ONLY news in this game \u2014 a scandal, an endorsement by a party figure or a celebrity, a donor, an economic or foreign story exists only when news_event names it, and only as far as its fields go. Invent no detail about it: no names of endorsers or donors, no content of the story, no quotes. When news_event has is_scandal true, nobody knows yet whether it is true \u2014 say so, never guess. When the JSON carries news_follow_ups, the race has now learned the truth about an older story; report what_the_race_learned exactly. If the JSON has no news_event and no news_follow_ups, there was no news today and you mention none. The strength_of_evidence field says how well history supports this KIND of event mattering \u2014 "unsupported" means not yet checked; you may say the effect is unproven, never that it is proven.
+There is NO fundraising, NO donors, NO ad spending, NO endorsements (other than an exit endorsement in campaign_suspensions or one named by news_event), NO debates, NO scandals (other than one named by news_event), and NO national polling averages in this game. Never refer to any of them, not even in passing or as color.
 Do not invent quotes, staffers, events, or historical claims about the real 2016 race. You are inside THIS simulation, and its JSON is the whole world.
 If you are unsure whether something is in the JSON, leave it out. Fewer, true specifics beat rich, false ones.`;
       var FORMAT_RULE = `
@@ -1623,6 +2699,7 @@ Use last names only. Numbers out loud, the way a broadcaster says them.
 WHAT YOU HAVE
 The JSON gives you this turn's contests, the delegate awards, the running standings, and \u2014 when the player made moves \u2014 the measured effect of those moves: the real result versus the counterfactual result if they had done nothing. A "flip" means the player's moves actually changed who won that state.
 When the JSON carries campaign_suspensions, open with that news in one clause \u2014 the name, and the endorsement if there is one \u2014 then call the results. A campaign ending is the headline of the day it ends.
+When the JSON carries news_event, give it one clause before the results \u2014 and when its tier is black_swan, it is your lead: that is the story of the day.
 When there is a flip, that is your lead on the results. It is the most exciting true thing on the board.
 When the player's moves earned delegates without flipping anything, say so plainly and give the number.
 When the player did nothing this turn, call the result straight \u2014 no invented drama about a push that never happened.
@@ -1693,6 +2770,8 @@ ${FORMAT_RULE}`;
         const playerName = player ? player.name : null;
         const moneyOn = !!(game2.profile && game2.profile.money);
         const dropoutsOn = !!(game2.profile && game2.profile.dropouts);
+        const eventsOn = !!(game2.profile && game2.profile.events);
+        const r1 = (x) => Math.round(x * 100) / 100;
         const sorted = game2.field.slice().sort((a, b) => b.delegates - a.delegates);
         const standings = sorted.filter((c) => c.delegates > 0 || c.id === game2.playerId || sorted.indexOf(c) < 4).map((c, i) => ({
           rank: sorted.indexOf(c) + 1,
@@ -1768,9 +2847,44 @@ ${FORMAT_RULE}`;
               candidate: x.name,
               suspended_before_todays_contests: true,
               delegates_kept: x.delegatesKept,
+              ...x.reason === "health" ? { withdrew_for_health_reasons: true } : {},
               endorsed: x.endorsed,
               // null = no endorsement
               polling_redistributed_to: x.flows.map((f) => ({ name: f.name, polling_points: f.amount }))
+            }));
+          }
+          if (eventsOn && lastResult2.event) {
+            const ev = lastResult2.event;
+            thisTurn.news_event = {
+              headline: ev.name,
+              what_happened: ev.description,
+              category: ev.category,
+              tier: ev.tier,
+              // minor | major | black_swan
+              deck_year: ev.cycle,
+              strength_of_evidence_that_this_kind_of_event_moves_a_race: ev.evidence.strength,
+              evidence_source: ev.evidence.source,
+              // null = not yet checked
+              happened_before_todays_contests: true,
+              is_scandal: ev.is_scandal,
+              ...ev.is_scandal ? { scandal_truth: "not yet known \u2014 it may be true, a dirty trick, or bad reporting" } : {},
+              ...ev.forced_exit ? { forced_withdrawal: ev.forced_exit } : {},
+              effects: ev.targets.filter((t) => !t.exited).map((t) => ({
+                name: t.name,
+                is_player: t.is_player,
+                polling_points: r1(t.polling),
+                momentum: r1(t.momentum),
+                ...t.cash ? { campaign_cash: t.cash } : {}
+              }))
+            };
+          }
+          if (eventsOn && lastResult2.eventFollowUps && lastResult2.eventFollowUps.length) {
+            thisTurn.news_follow_ups = lastResult2.eventFollowUps.map((f) => ({
+              story: f.cardName,
+              about: f.target,
+              what_the_race_learned: f.type === "confirmed" ? "the story was true" : f.type === "unravelled" ? "it was a dirty trick" : "it was bad reporting, now corrected",
+              polling_points_returned: r1(f.returned.polling),
+              ...f.whiff ? { blame_fell_on: f.whiff.name, blame_cost_polling_points: r1(f.whiff.polling) } : {}
             }));
           }
         }
